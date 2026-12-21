@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# PyInstaller work and output folders (the build\ scripts are source files)
+.build/
+dist/
+*.manifest
+
+# Local data (if someone runs with a project-local data folder)
+VILLADIONData/
+FischMacroData/
+*.log
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
