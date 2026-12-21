@@ -1,0 +1,8 @@
+# VILLADION runtime dependencies (Python 3.11+)
+PySide6>=6.6,<6.11
+PyAutoGUI>=0.9.54,<0.10
+pynput>=1.7.6,<2.0
+opencv-python-headless>=4.8,<5
+numpy>=1.24,<3
+Pillow>=10.0,<13
+psutil>=5.9,<8
