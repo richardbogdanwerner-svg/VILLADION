@@ -1,0 +1,24 @@
+[package]
+name = "villadion-detection-fusion"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[lib]
+name = "detection_fusion"
+path = "src/lib.rs"
+
+[dependencies]
+villadion-core = { path = "../villadion-core" }
+villadion-vision-engine = { path = "../vision-engine" }
+villadion-color-tracking = { path = "../color-tracking" }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+image.workspace = true

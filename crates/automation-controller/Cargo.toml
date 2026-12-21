@@ -1,0 +1,28 @@
+[package]
+name = "villadion-automation-controller"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[lib]
+name = "automation_controller"
+path = "src/lib.rs"
+
+[dependencies]
+villadion-core = { path = "../villadion-core" }
+villadion-macro-engine = { path = "../macro-engine" }
+villadion-vision-engine = { path = "../vision-engine" }
+villadion-detection-fusion = { path = "../detection-fusion" }
+villadion-color-tracking = { path = "../color-tracking" }
+villadion-hotkey-manager = { path = "../hotkey-manager" }
+villadion-configuration = { path = "../configuration" }
+villadion-monitoring = { path = "../monitoring" }
+villadion-diagnostics = { path = "../diagnostics" }
+villadion-input-manager = { path = "../input-manager" }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true

@@ -1,0 +1,22 @@
+[package]
+name = "villadion-monitoring"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[lib]
+name = "monitoring"
+path = "src/lib.rs"
+
+[dependencies]
+villadion-core = { path = "../villadion-core" }
+villadion-macro-engine = { path = "../macro-engine" }
+villadion-detection-fusion = { path = "../detection-fusion" }
+villadion-vision-engine = { path = "../vision-engine" }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true

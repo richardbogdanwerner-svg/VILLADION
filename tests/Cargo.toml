@@ -1,0 +1,46 @@
+[package]
+name = "villadion-workspace-tests"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+villadion-core = { path = "../crates/villadion-core" }
+villadion-configuration = { path = "../crates/configuration" }
+villadion-macro-engine = { path = "../crates/macro-engine" }
+villadion-vision-engine = { path = "../crates/vision-engine" }
+villadion-color-tracking = { path = "../crates/color-tracking" }
+villadion-detection-fusion = { path = "../crates/detection-fusion" }
+villadion-input-manager = { path = "../crates/input-manager" }
+villadion-hotkey-manager = { path = "../crates/hotkey-manager" }
+villadion-diagnostics = { path = "../crates/diagnostics" }
+villadion-monitoring = { path = "../crates/monitoring" }
+villadion-automation-controller = { path = "../crates/automation-controller" }
+serde_json.workspace = true
+image.workspace = true
+
+[[test]]
+name = "macro_engine"
+path = "integration/macro_engine.rs"
+
+[[test]]
+name = "vision_pipeline"
+path = "integration/vision_pipeline.rs"
+
+[[test]]
+name = "controller_integration"
+path = "integration/controller_integration.rs"
+
+[[test]]
+name = "legacy_regression"
+path = "regression/legacy_regression.rs"
+
+[[test]]
+name = "performance_smoke"
+path = "performance/performance_smoke.rs"

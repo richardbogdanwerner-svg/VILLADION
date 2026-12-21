@@ -1,0 +1,44 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/villadion-core",
+    "crates/configuration",
+    "crates/vision-engine",
+    "crates/color-tracking",
+    "crates/detection-fusion",
+    "crates/macro-engine",
+    "crates/automation-controller",
+    "crates/input-manager",
+    "crates/hotkey-manager",
+    "crates/monitoring",
+    "crates/diagnostics",
+    "crates/platform-windows",
+    "app/villadion-desktop",
+    "tests",
+]
+
+[workspace.package]
+version = "3.0.0"
+edition = "2021"
+rust-version = "1.80"
+license = "MIT"
+authors = ["VILLADION"]
+repository = "https://github.com/richardbogdanwerner-svg/VILLADION"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+anyhow = "1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+crossbeam-channel = "0.5"
+rand = "0.8"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "bmp"] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+strip = true

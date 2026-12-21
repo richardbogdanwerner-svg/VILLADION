@@ -1,0 +1,48 @@
+# Migration status: VILLADION Python → VILLADION REBORN (Rust)
+
+Branch: `migration/villadion-reborn` (based on `feature/villadion-macro-reliability` @ `56372d5`)  
+Workspace version: 3.0.0
+
+## Summary
+
+The full application is now implemented as a native Rust Cargo workspace: 12 library crates, the `villadion` egui desktop binary and an integration/regression/performance test package. The Python implementation was moved to `legacy-python/` for reference and is not used by the Rust build or runtime.
+
+## Feature mapping
+
+| Legacy Python | Rust replacement | Status |
+| --- | --- | --- |
+| `utils/paths.py`, `utils/io.py`, `utils/logging_setup.py` | `crates/villadion-core`, `crates/diagnostics` | Done |
+| `config/defaults.py`, `config/manager.py` | `crates/configuration` (settings, sanitize, backups, ConfigManager) | Done |
+| `macro_engine/models.py`, `engine.py`, `repository.py` | `crates/macro-engine` (model, repository, worker-thread engine, state machine) | Done |
+| `image_detection/detector.py` | `crates/vision-engine` (pure-Rust NCC template matching, pixel target, capture pipeline) | Done |
+| `color_tracking/` (new in V3) | `crates/color-tracking` (HSV profiles, segmentation, tracker, store) | Done |
+| — (new) | `crates/detection-fusion` (template + colour + tracker fusion, temporal hysteresis) | Done |
+| `automation/backend.py`, `fishing.py` | `crates/input-manager`, `crates/automation-controller` | Done |
+| `utils/hotkeys.py`, `utils/focus.py` | `crates/hotkey-manager`, `crates/platform-windows` | Done |
+| `analytics/stats.py` | `crates/monitoring` (metrics hub, statistics store) | Done |
+| `ui/*` (PySide6) | `app/villadion-desktop` (egui, 6 pages + diagnostic console) | Done (compiles; runtime UI not viewed) |
+| `tests/test_core.py`, `test_ui_smoke.py` | `tests/` (integration, regression, performance) + unit tests in crates | Done |
+| Windows capture/input/hotkeys (PyAutoGUI/pynput) | `crates/platform-windows` (GDI, keybd_event/mouse_event, RegisterHotKey) | Implemented; type-checked for Windows; not run on Windows here |
+
+## Checks run on Linux (Ubuntu 24.04, rustc 1.100.1)
+
+| Check | Result |
+| --- | --- |
+| `cargo fmt --all -- --check` | Pass |
+| `cargo clippy --workspace --all-targets --all-features -- -D warnings` | Pass |
+| `cargo check --workspace` | Pass |
+| `cargo test --workspace` | Pass |
+| `cargo check --workspace --target x86_64-pc-windows-msvc` | Pass (type-check only) |
+| `cargo build --release --workspace` | See QA report for the last result |
+
+The exact commands and outcomes are in [docs/qa-verified-vs-unverified.md](docs/qa-verified-vs-unverified.md).
+
+## Not verified here
+
+- GUI runtime on a real display (the VM is headless; no window was opened or viewed).
+- Real Windows screen capture, simulated input and global hotkeys on Windows.
+- Performance numbers on Windows hardware; the smoke timings are from this Linux VM.
+
+## Legacy removal policy
+
+The Python engine is not a runtime dependency and is not built. It stays in `legacy-python/` only as reference until a native Windows run is confirmed. Deleting `legacy-python/` later requires no Rust changes.

@@ -1,0 +1,32 @@
+[package]
+name = "villadion-desktop"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "villadion"
+path = "src/main.rs"
+
+[dependencies]
+villadion-core = { path = "../../crates/villadion-core" }
+villadion-macro-engine = { path = "../../crates/macro-engine" }
+villadion-vision-engine = { path = "../../crates/vision-engine" }
+villadion-color-tracking = { path = "../../crates/color-tracking" }
+villadion-detection-fusion = { path = "../../crates/detection-fusion" }
+villadion-automation-controller = { path = "../../crates/automation-controller" }
+villadion-input-manager = { path = "../../crates/input-manager" }
+villadion-hotkey-manager = { path = "../../crates/hotkey-manager" }
+villadion-configuration = { path = "../../crates/configuration" }
+villadion-monitoring = { path = "../../crates/monitoring" }
+villadion-diagnostics = { path = "../../crates/diagnostics" }
+villadion-platform-windows = { path = "../../crates/platform-windows" }
+eframe = { version = "0.31", default-features = false, features = ["glow", "default_fonts", "x11", "wayland"] }
+egui = "0.31"
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+anyhow.workspace = true
