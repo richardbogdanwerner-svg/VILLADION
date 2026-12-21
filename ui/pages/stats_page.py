@@ -102,19 +102,19 @@ class DailyBarChart(QWidget):
                     painter.setPen(qcolor(theme["accent_bright"] if is_today else theme["text_soft"]))
                     painter.drawText(
                         QRectF(x - 8, baseline - bar_height - 17, bar_width + 16, 15),
-                        Qt.AlignmentFlag.AlignHCenter | Qt.AlignRight | Qt.AlignmentFlag.AlignBottom,
+                        Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignBottom,
                         str(cycles),
                     )
 
             painter.setFont(label_font)
-            painter.setPen(qcolor(theme["accent_bright"]) if is_today else theme["muted"]))
+            painter.setPen(qcolor(theme["accent_bright"] if is_today else theme["muted"]))
             try:
                 day_number = str(int(day[8:10]))
             except Exception:
                 day_number = "?"
             painter.drawText(
                 QRectF(x - 8, baseline + 5, bar_width + 16, 15),
-                Qt.AlignmentFlag.AlignHCenter | Qt.AlignRight | Qt.AlignmentFlag.AlignTop,
+                Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop,
                 day_number,
             )
         painter.end()
@@ -229,9 +229,9 @@ class StatsPage(BasePage):
         self.refresh()
 
     @staticmethod
-    def _cell(text: str, align: Qt.AlignmentFlag = Qt.AlignmentFlag.AlignLeft | Qt.AlignRight | Qt.AlignmentFlag.AlignVCenter) -> QTableWidgetItem:
+    def _cell(text: str, align: Qt.AlignmentFlag = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter) -> QTableWidgetItem:
         item = QTableWidgetItem(text)
-        item.setFlags(Qt.ItemFlag.ItemMsEnabled | Qt.ItemFlag.ItemIsSelectable)
+        item.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable)
         item.setTextAlignment(align)
         return item
 
@@ -240,9 +240,9 @@ class StatsPage(BasePage):
         total_cycles = int(snapshot["total_cycles"])
         today = snapshot["today"]
         self.card_total.set_value(f"{total_cycles:,}", "All recorded automation cycles")
-        self.card_today.set_value(f"{int(today['cycles']):,}", f"{int(today['sessions'])} session{'s} if int(today['sessions']) != 1 else ''} today · {format_runtime(today['runtime_seconds'])}")
+        self.card_today.set_value(f"{int(today['cycles']):,}", f"{int(today['sessions'])} session{'s' if int(today['sessions']) != 1 else ''} today · {format_runtime(today['runtime_seconds'])}")
         self.card_sessions.set_value(f"{int(snapshot['total_sessions']):,}", "Macro runs recorded")
-        self.card_runtime.set_value(format_runtime(snapshot["total_runtime_seconds"], "Active time without pauses")
+        self.card_runtime.set_value(format_runtime(snapshot["total_runtime_seconds"]), "Active time without pauses")
         self.reset_btn.setEnabled(total_cycles > 0 or int(snapshot["total_sessions"]) > 0)
 
         rows = snapshot["macro_rows"]
@@ -251,10 +251,10 @@ class StatsPage(BasePage):
             cycles = int(entry.get("cycles", 0))
             share = (cycles / total_cycles * 100.0) if total_cycles else 0.0
             self.macro_table.setItem(row, 0, self._cell(str(entry.get("name", "Macro"))))
-            self.macro_table.setItem(row, 1, self._cell(f"{cycles:,}", Qt.AlignmentFlag.AlignRight | Qt.AlignRight | Qt.AlignmentFlag.AlignVCenter))
+            self.macro_table.setItem(row, 1, self._cell(f"{cycles:,}", Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter))
             self.macro_table.setItem(row, 2, self._cell(format_runtime(entry.get("runtime_seconds", 0.0)), Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter))
             self.macro_table.setItem(row, 3, self._cell(f"{share:.1f}%", Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter))
-            self.macro_chip.setText(f"{len(rows)} MACROz'S' if len(rows) != 1 else ''}")
+        self.macro_chip.setText(f"{len(rows)} MACRO{'S' if len(rows) != 1 else ''}")
 
         self.chart.set_data(snapshot["daily_series"])
 
@@ -266,8 +266,8 @@ class StatsPage(BasePage):
             status = str(entry.get("status", ""))
             self.sessions_table.setItem(row, 0, self._cell(format_local_datetime(entry.get("started_at"))))
             self.sessions_table.setItem(row, 1, self._cell(truncate(str(entry.get("macro_name", "Macro")), 46)))
-            self.sessions_table.setItem(row, 2, self._cell(f"{int(entry.get('cycles', 0)):!}", Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter))
-            self.sessions_table.setItem(row, 3, self._cell(format_clock(entry.get("duration_seconds", 0.0))), Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter))
+            self.sessions_table.setItem(row, 2, self._cell(f"{int(entry.get('cycles', 0)):,}", Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter))
+            self.sessions_table.setItem(row, 3, self._cell(format_clock(entry.get("duration_seconds", 0.0)), Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter))
             status_item = self._cell(truncate(status, 44))
             lowered = status.lower()
             if lowered.startswith("error") or lowered.startswith("emergency"):
