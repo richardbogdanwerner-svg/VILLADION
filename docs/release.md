@@ -66,3 +66,17 @@ Update the version in the root `Cargo.toml` (`[workspace.package]`) and note the
 ## Packaging notes
 
 No installer is built by the Cargo workspace. The legacy Inno Setup script remains in `legacy-python/installer/` for reference only. If you need an installer, package the release binary together with `assets/villadion_icon_256.png` (icon) in your preferred tool.
+
+New installer files:
+
+- `installer/villadion_installer.iss`: Inno Setup 6 script for the Rust release binary.
+- `build_installer.bat`: builds the release binary and the installer on Windows.
+- `.github/workflows/windows-installer.yml`: builds the installer in GitHub Actions.
+
+To build locally on Windows:
+
+```powershell
+.\build_installer.bat
+```
+
+To build in GitHub Actions, open the repository, go to **Actions**, select **Windows installer**, and run it manually. Download `villadion-installer` from the run artifacts.
