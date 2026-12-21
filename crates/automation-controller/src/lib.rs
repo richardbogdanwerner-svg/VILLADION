@@ -81,6 +81,7 @@ impl AutomationCore {
             max_cycles_per_minute: s.automation.max_cycles_per_minute,
             detection_poll_interval_ms: u64::from(s.automation.detection_poll_interval_ms),
             verbose_actions: s.logging.verbose_actions,
+            scheduling_precision_ms: u64::from(s.automation.scheduling_precision_ms),
         }
     }
 
@@ -196,6 +197,11 @@ impl AutomationCore {
 
     pub fn engine(&self) -> &MacroEngine {
         &self.engine
+    }
+
+    /// Newest captured frame for the UI preview (no age check).
+    pub fn latest_frame(&self) -> Option<villadion_core::Frame> {
+        self.buffer.take_latest_any()
     }
 
     /// Restart the capture thread when the FPS setting changes.

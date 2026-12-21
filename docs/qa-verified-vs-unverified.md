@@ -1,6 +1,6 @@
 # QA report: verified vs unverified
 
-Environment: Ubuntu 24.04 (headless), 2 cores, 4 GB RAM, rustc/cargo 1.100.1, branch `migration/villadion-reborn`.
+Environment: Ubuntu 24.04 (headless), 2 cores, 4 GB RAM, rustc/cargo 1.100.1, branch `feature/villadion-macro-reliability`. This file covers the initial Rust rewrite; the V3 update is in `VILLADION_V3_QA_REPORT.md`.
 
 ## Verified by running commands
 
@@ -9,7 +9,7 @@ Environment: Ubuntu 24.04 (headless), 2 cores, 4 GB RAM, rustc/cargo 1.100.1, br
 | Format | `cargo fmt --all -- --check` | Pass (exit 0) |
 | Lint | `cargo clippy --workspace --all-targets --all-features -- -D warnings` | Pass (exit 0), after fixing the warnings found on the first runs |
 | Compile (Linux) | `cargo check --workspace` | Pass (exit 0) |
-| Tests | `cargo test --workspace` | Pass (exit 0); 107 tests, see counts below |
+| Tests | `cargo test --workspace` | Pass (exit 0); 107 tests in the first rewrite, 108 after the V3 update (see V3 QA report) |
 | Windows type-check | `cargo check --workspace --target x86_64-pc-windows-msvc` | Pass (exit 0); type-check only, no linking |
 | Release build | `cargo build --release --workspace` | Pass (exit 0, 4m 28s); `target/release/villadion` 8.8 MB |
 | Release binary start | `./target/release/villadion` (no display) | Exits with `UI error: winit EventLoopError: ... neither WAYLAND_DISPLAY nor WAYLAND_SOCKET nor DISPLAY is set` — expected in the headless VM |
@@ -47,7 +47,7 @@ Total: 107 tests, all ok.
 
 ## Blocked
 
-- **GitHub push:** result of the push attempt is stated in the final report. The remote is `https://github.com/richardbogdanwerner-svg/VILLADION.git`. Earlier sessions failed with `fatal: could not read Username for 'https://github.com'` because no credentials are available in the VM.
+- **GitHub push:** the first push needed a project secret (`TOKEN`). It was later pushed and verified on `migration/villadion-reborn` @ `d35a943`. V3 push status is in `VILLADION_V3_QA_REPORT.md`.
 
 ## Notes on honesty
 

@@ -92,7 +92,7 @@ fn run_is_recorded_and_emergency_hotkey_stops_it() {
     assert!(wait_finished(&controller, Duration::from_secs(3)));
     controller.tick();
     let status = controller.status();
-    assert_eq!(status.engine.state, MacroState::Stopped);
+    assert_eq!(status.engine.state, MacroState::Completed);
     assert_eq!(
         status.engine.last_result.unwrap().status,
         RunStatus::Completed

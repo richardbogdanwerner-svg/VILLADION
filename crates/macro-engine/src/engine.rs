@@ -27,6 +27,9 @@ pub struct RuntimeConfig {
     pub max_cycles_per_minute: u32,
     pub detection_poll_interval_ms: u64,
     pub verbose_actions: bool,
+    /// Maximum lateness that still counts as an on-time wake-up, in ms.
+    /// Also the sleep slice used while waiting for a deadline.
+    pub scheduling_precision_ms: u64,
 }
 
 impl Default for RuntimeConfig {
@@ -36,6 +39,7 @@ impl Default for RuntimeConfig {
             max_cycles_per_minute: 30,
             detection_poll_interval_ms: 250,
             verbose_actions: true,
+            scheduling_precision_ms: 5,
         }
     }
 }
@@ -61,6 +65,24 @@ pub struct RunResult {
     pub elapsed_seconds: f64,
 }
 
+/// Timing record of one executed action. All values come from `Instant`
+/// measurements on the worker thread.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ActionTiming {
+    pub action_index: usize,
+    pub action_label: String,
+    /// Requested delay for wait and key-hold actions (ms).
+    pub requested_delay_ms: Option<f64>,
+    /// Measured delay between the start of the wait and wake-up (ms).
+    pub actual_delay_ms: Option<f64>,
+    /// Time spent inside the action (ms).
+    pub execution_ms: f64,
+    /// Lateness of the deadline wake-up, never negative (ms).
+    pub scheduling_overhead_ms: f64,
+    /// True when the wake-up was later than the scheduling tolerance.
+    pub missed_deadline: bool,
+}
+
 /// Thread-safe view of the engine used by UI and monitoring.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct EngineSnapshot {
@@ -82,6 +104,13 @@ pub struct EngineSnapshot {
     pub last_result: Option<RunResult>,
     pub total_runs: u64,
     pub total_actions: u64,
+    pub completed_actions: u64,
+    pub failed_actions: u64,
+    pub average_action_duration_ms: f64,
+    pub last_action_timing: Option<ActionTiming>,
+    pub missed_deadlines: u64,
+    /// "none", "stop requested" or "emergency stop".
+    pub cancellation_status: String,
 }
 
 impl Default for EngineSnapshot {
@@ -105,6 +134,12 @@ impl Default for EngineSnapshot {
             last_result: None,
             total_runs: 0,
             total_actions: 0,
+            completed_actions: 0,
+            failed_actions: 0,
+            average_action_duration_ms: 0.0,
+            last_action_timing: None,
+            missed_deadlines: 0,
+            cancellation_status: "none".into(),
         }
     }
 }
@@ -278,6 +313,12 @@ struct ExecCtx<'a> {
     detection_polls: u64,
     errors: u64,
     current_action: Option<(usize, String)>,
+    pending_delay: Option<(f64, f64)>,
+    failed_actions: u64,
+    timed_actions: u64,
+    total_action_ms: f64,
+    missed_deadlines: u64,
+    last_action_timing: Option<ActionTiming>,
 }
 
 impl ExecCtx<'_> {
@@ -286,14 +327,56 @@ impl ExecCtx<'_> {
         let elapsed = inner.live_elapsed(Instant::now());
         let snapshot = &mut inner.snapshot;
         snapshot.actions_executed = self.actions_executed;
+        snapshot.completed_actions = self.actions_executed;
+        snapshot.failed_actions = self.failed_actions;
         snapshot.input_events = self.input_events;
         snapshot.detection_polls = self.detection_polls;
         snapshot.errors = self.errors;
+        snapshot.missed_deadlines = self.missed_deadlines;
+        snapshot.average_action_duration_ms = if self.timed_actions > 0 {
+            self.total_action_ms / self.timed_actions as f64
+        } else {
+            0.0
+        };
+        snapshot.last_action_timing = self.last_action_timing.clone();
         if let Some((index, label)) = &self.current_action {
             snapshot.action_index = Some(*index);
             snapshot.action_label = label.clone();
         }
         snapshot.elapsed_seconds = elapsed;
+    }
+
+    /// Store the timing record of one finished action.
+    fn record_timing(&mut self, index: usize, action: &Action, execution_ms: f64, failed: bool) {
+        if failed {
+            self.failed_actions += 1;
+        }
+        let tolerance = self.config.scheduling_precision_ms as f64;
+        let (requested, actual) = match self.pending_delay.take() {
+            Some((requested, actual)) => (Some(requested), Some(actual)),
+            None => (None, None),
+        };
+        let overhead = match (requested, actual) {
+            (Some(requested), Some(actual)) => (actual - requested).max(0.0),
+            _ => 0.0,
+        };
+        let missed = overhead > tolerance;
+        if missed {
+            self.missed_deadlines += 1;
+        }
+        self.timed_actions += 1;
+        self.total_action_ms += execution_ms;
+        let (title, detail) = action_label(action);
+        self.last_action_timing = Some(ActionTiming {
+            action_index: index,
+            action_label: format!("{title} - {detail}"),
+            requested_delay_ms: requested,
+            actual_delay_ms: actual,
+            execution_ms,
+            scheduling_overhead_ms: overhead,
+            missed_deadline: missed,
+        });
+        self.sync();
     }
 
     fn emit(&self, event: EngineEvent) {
@@ -329,7 +412,8 @@ impl ExecCtx<'_> {
 
     /// Sleep until `deadline`, return false when a stop is requested.
     fn sleep_until(&self, deadline: Instant) -> bool {
-        sleep_until(self.shared, deadline) == Check::Continue
+        let precision = Duration::from_millis(self.config.scheduling_precision_ms.clamp(1, 50));
+        sleep_until(self.shared, deadline, precision) == Check::Continue
     }
 
     fn pause_checkpoint(&self) -> Check {
@@ -381,6 +465,22 @@ impl ExecCtx<'_> {
     }
 }
 
+/// Move PAUSING to PAUSED once the worker reaches a safe checkpoint.
+fn acknowledge_pause(shared: &Shared, inner: &mut Inner) {
+    if inner.pause_requested
+        && inner.snapshot.state == MacroState::Pausing
+        && inner.snapshot.state.transition(MacroState::Paused).is_ok()
+    {
+        inner.snapshot.state = MacroState::Paused;
+        inner.snapshot.state_reason = "Paused by user".into();
+        inner.push_event(EngineEvent::StateChanged {
+            state: MacroState::Paused,
+            reason: "Paused by user".into(),
+        });
+        shared.changed.notify_all();
+    }
+}
+
 fn checkpoint(shared: &Shared) -> Check {
     let mut inner = shared.lock();
     loop {
@@ -388,6 +488,7 @@ fn checkpoint(shared: &Shared) -> Check {
             return Check::Stop;
         }
         if inner.pause_requested {
+            acknowledge_pause(shared, &mut inner);
             debug!("macro paused; worker waiting");
             inner = shared
                 .changed
@@ -399,7 +500,7 @@ fn checkpoint(shared: &Shared) -> Check {
     }
 }
 
-fn sleep_until(shared: &Shared, mut deadline: Instant) -> Check {
+fn sleep_until(shared: &Shared, mut deadline: Instant, precision: Duration) -> Check {
     loop {
         // Pause handling: time spent paused does not consume the wait, so the
         // deadline moves forward by the pause duration.
@@ -410,6 +511,7 @@ fn sleep_until(shared: &Shared, mut deadline: Instant) -> Check {
                     return Check::Stop;
                 }
                 if inner.pause_requested {
+                    acknowledge_pause(shared, &mut inner);
                     let paused_at = Instant::now();
                     inner = shared
                         .changed
@@ -430,9 +532,10 @@ fn sleep_until(shared: &Shared, mut deadline: Instant) -> Check {
         if inner.stop_requested || inner.pause_requested {
             continue;
         }
-        let _ = shared
-            .changed
-            .wait_timeout(inner, remaining.min(Duration::from_millis(10)));
+        let _ = shared.changed.wait_timeout(
+            inner,
+            remaining.min(precision.max(Duration::from_millis(1))),
+        );
     }
 }
 
@@ -501,7 +604,9 @@ fn execute_single(ctx: &mut ExecCtx<'_>, action: &Action, index: usize) -> StepO
                         message: format!("Hold key [{key}] for {:.2} s", duration_min),
                     });
                 }
-                let deadline = Instant::now() + random_duration(*duration_min, *duration_max);
+                let requested = random_duration(*duration_min, *duration_max);
+                let started = Instant::now();
+                let deadline = started + requested;
                 let completed = ctx.sleep_until(deadline);
                 // The key must be released on every path, including stop.
                 let released = ctx.input.release_all(ctx.backend);
@@ -509,6 +614,10 @@ fn execute_single(ctx: &mut ExecCtx<'_>, action: &Action, index: usize) -> StepO
                 if !completed {
                     return StepOutcome::StopClean("Stopped during key hold".into());
                 }
+                ctx.pending_delay = Some((
+                    requested.as_secs_f64() * 1000.0,
+                    started.elapsed().as_secs_f64() * 1000.0,
+                ));
                 StepOutcome::Continue
             }
         },
@@ -516,13 +625,19 @@ fn execute_single(ctx: &mut ExecCtx<'_>, action: &Action, index: usize) -> StepO
             min_seconds,
             max_seconds,
         } => {
-            let deadline = Instant::now() + random_duration(*min_seconds, *max_seconds);
+            let requested = random_duration(*min_seconds, *max_seconds);
+            let started = Instant::now();
+            let deadline = started + requested;
             if ctx.config.verbose_actions {
                 ctx.emit(EngineEvent::Action {
                     message: format!("Wait {:.2}-{:.2} s", min_seconds, max_seconds),
                 });
             }
             if ctx.sleep_until(deadline) {
+                ctx.pending_delay = Some((
+                    requested.as_secs_f64() * 1000.0,
+                    started.elapsed().as_secs_f64() * 1000.0,
+                ));
                 StepOutcome::Continue
             } else {
                 StepOutcome::StopClean("Stopped during wait".into())
@@ -763,7 +878,12 @@ fn execute_actions(ctx: &mut ExecCtx<'_>, actions: &[Action]) -> StepOutcome {
         };
         let action = &actions[index];
         for _ in 0..repeat_count {
+            ctx.pending_delay = None;
+            let action_started = Instant::now();
             let outcome = execute_single(ctx, action, index);
+            let execution_ms = action_started.elapsed().as_secs_f64() * 1000.0;
+            let failed = matches!(&outcome, StepOutcome::Failed(_));
+            ctx.record_timing(index, action, execution_ms, failed);
             match outcome {
                 StepOutcome::Continue => {
                     ctx.actions_executed += 1;
@@ -809,7 +929,7 @@ fn run_job(
     info!(macro = %macro_model.name, id = %macro_model.id, "macro run starting");
     provider.reset();
 
-    // INITIALIZING -> RUNNING, unless a stop arrived during initialization.
+    // STARTING -> RUNNING, unless a stop arrived during initialization.
     let early_stop = {
         let inner = shared.lock();
         inner.stop_requested
@@ -858,6 +978,12 @@ fn run_job(
         detection_polls: 0,
         errors: 0,
         current_action: None,
+        pending_delay: None,
+        failed_actions: 0,
+        timed_actions: 0,
+        total_action_ms: 0.0,
+        missed_deadlines: 0,
+        last_action_timing: None,
     };
 
     let mut cycle: u32 = 0;
@@ -997,13 +1123,14 @@ fn finish_run(
         RunEnd::Failed(reason) => (RunStatus::Failed, reason.clone()),
     };
     let target_state = match status {
-        RunStatus::Failed => MacroState::Error,
-        _ => MacroState::Stopped,
+        RunStatus::Failed => MacroState::Failed,
+        RunStatus::EmergencyStopped => MacroState::EmergencyStopped,
+        RunStatus::Completed | RunStatus::Stopped => MacroState::Completed,
     };
 
     let mut inner = shared.lock();
     let elapsed = inner.live_elapsed(Instant::now());
-    // From Running/Paused/Initializing go through STOPPING; from STOPPING jump directly.
+    // From Running/Paused/Pausing/Starting go through STOPPING; from STOPPING jump directly.
     if inner.snapshot.state != MacroState::Stopping && inner.snapshot.state.is_active() {
         if let Ok(()) = inner.snapshot.state.transition(MacroState::Stopping) {
             inner.snapshot.state = MacroState::Stopping;
@@ -1017,7 +1144,7 @@ fn finish_run(
         inner.snapshot.state = target_state;
     } else if inner.snapshot.state != target_state {
         error!(from = ?inner.snapshot.state, to = ?target_state, "invalid final transition");
-        inner.snapshot.state = MacroState::Error;
+        inner.snapshot.state = MacroState::Failed;
     }
     let result = RunResult {
         macro_id: macro_model.id.clone(),
@@ -1033,12 +1160,19 @@ fn finish_run(
     snapshot.state_reason = reason;
     snapshot.elapsed_seconds = elapsed;
     snapshot.actions_executed = actions_executed;
+    snapshot.completed_actions = actions_executed;
     snapshot.errors = errors;
     snapshot.detection_polls = detection_polls;
     snapshot.action_index = None;
     snapshot.action_label = String::new();
     snapshot.total_runs = snapshot.total_runs.saturating_add(1);
     snapshot.total_actions = snapshot.total_actions.saturating_add(actions_executed);
+    snapshot.cancellation_status = match status {
+        RunStatus::EmergencyStopped => "emergency stop",
+        RunStatus::Stopped => "stop requested",
+        _ => snapshot.cancellation_status.as_str(),
+    }
+    .to_string();
     if status == RunStatus::Failed {
         snapshot.last_error = Some(result.reason.clone());
     }
@@ -1097,6 +1231,12 @@ impl MacroEngine {
             inner.paused_total = Duration::ZERO;
             inner.run_started = Some(Instant::now());
             inner.snapshot.macro_id = Some(macro_model.id.clone());
+            inner.snapshot.completed_actions = 0;
+            inner.snapshot.failed_actions = 0;
+            inner.snapshot.average_action_duration_ms = 0.0;
+            inner.snapshot.last_action_timing = None;
+            inner.snapshot.missed_deadlines = 0;
+            inner.snapshot.cancellation_status = "none".into();
             inner.snapshot.macro_name = Some(macro_model.name.clone());
             inner.snapshot.repeat_count = macro_model.repeat_count;
             inner.snapshot.cycle = 0;
@@ -1109,16 +1249,16 @@ impl MacroEngine {
             inner.snapshot.errors = 0;
             inner.snapshot.last_detection = None;
             inner.snapshot.last_error = None;
-            if let Err(err) = inner.snapshot.state.transition(MacroState::Initializing) {
+            if let Err(err) = inner.snapshot.state.transition(MacroState::Starting) {
                 // Restore timers; state is unchanged.
                 inner.run_started = None;
                 return Err(err);
             }
-            inner.snapshot.state = MacroState::Initializing;
-            inner.snapshot.state_reason = "Initializing".into();
+            inner.snapshot.state = MacroState::Starting;
+            inner.snapshot.state_reason = "Starting".into();
             inner.push_event(EngineEvent::StateChanged {
-                state: MacroState::Initializing,
-                reason: "Initializing".into(),
+                state: MacroState::Starting,
+                reason: "Starting".into(),
             });
             self.shared.changed.notify_all();
         }
@@ -1129,37 +1269,48 @@ impl MacroEngine {
         if self.tx.send(Command::Run(job)).is_err() {
             let _ = self
                 .shared
-                .set_state(MacroState::Error, "Worker thread is not available");
+                .set_state(MacroState::Failed, "Worker thread is not available");
             return Err(MacroError::Io("worker thread is not available".into()));
         }
         Ok(())
     }
 
     /// Request a pause. Returns false when the engine is not RUNNING.
+    /// The state goes RUNNING -> PAUSING, then the worker sets PAUSED at the
+    /// next safe checkpoint so the current action can finish or stop safely.
     pub fn pause(&self) -> bool {
         let mut inner = self.shared.lock();
         if inner.snapshot.state != MacroState::Running || inner.pause_requested {
             return false;
         }
-        if inner.snapshot.state.transition(MacroState::Paused).is_err() {
+        if inner
+            .snapshot
+            .state
+            .transition(MacroState::Pausing)
+            .is_err()
+        {
             return false;
         }
         inner.pause_requested = true;
         inner.paused_at = Some(Instant::now());
-        inner.snapshot.state = MacroState::Paused;
-        inner.snapshot.state_reason = "Paused by user".into();
+        inner.snapshot.state = MacroState::Pausing;
+        inner.snapshot.state_reason = "Pause requested".into();
         inner.push_event(EngineEvent::StateChanged {
-            state: MacroState::Paused,
-            reason: "Paused by user".into(),
+            state: MacroState::Pausing,
+            reason: "Pause requested".into(),
         });
         self.shared.changed.notify_all();
         true
     }
 
-    /// Resume a paused run. Returns false when the engine is not PAUSED.
+    /// Resume a paused run. Returns false when the engine is not PAUSED or PAUSING.
     pub fn resume(&self) -> bool {
         let mut inner = self.shared.lock();
-        if inner.snapshot.state != MacroState::Paused || inner.stop_requested {
+        if !matches!(
+            inner.snapshot.state,
+            MacroState::Paused | MacroState::Pausing
+        ) || inner.stop_requested
+        {
             return false;
         }
         if inner
@@ -1187,7 +1338,7 @@ impl MacroEngine {
     /// Toggle pause and return the new state label, or None when not possible.
     pub fn toggle_pause(&self) -> Option<MacroState> {
         if self.pause() {
-            return Some(MacroState::Paused);
+            return Some(self.state());
         }
         if self.resume() {
             return Some(MacroState::Running);
@@ -1210,6 +1361,7 @@ impl MacroEngine {
         if emergency && inner.snapshot.state == MacroState::Stopping {
             inner.emergency = true;
             inner.stop_requested = true;
+            inner.snapshot.cancellation_status = "emergency stop".into();
             return true;
         }
         let state = inner.snapshot.state;
@@ -1226,6 +1378,11 @@ impl MacroEngine {
         inner.stop_requested = true;
         inner.emergency = emergency;
         inner.stop_reason = reason.to_string();
+        inner.snapshot.cancellation_status = if emergency {
+            "emergency stop".into()
+        } else {
+            "stop requested".into()
+        };
         inner.snapshot.state = MacroState::Stopping;
         inner.snapshot.state_reason = reason.to_string();
         inner.push_event(EngineEvent::StateChanged {
@@ -1333,8 +1490,8 @@ fn spawn_worker(
                                 let _ = inner.snapshot.state.transition(MacroState::Stopping);
                                 inner.snapshot.state = MacroState::Stopping;
                             }
-                            if inner.snapshot.state.transition(MacroState::Error).is_ok() {
-                                inner.snapshot.state = MacroState::Error;
+                            if inner.snapshot.state.transition(MacroState::Failed).is_ok() {
+                                inner.snapshot.state = MacroState::Failed;
                             }
                             let panic_state = inner.snapshot.state;
                             inner.snapshot.state_reason = "Worker panic".into();

@@ -179,7 +179,8 @@ fn vision_actions_json_shape_is_stable() {
     assert_eq!(value["schema"], "villadion-macro/v1");
     // The state machine labels stay stable for logs and the UI.
     assert_eq!(MacroState::Idle.as_str(), "IDLE");
-    assert_eq!(MacroState::Error.as_str(), "ERROR");
+    assert_eq!(MacroState::Failed.as_str(), "FAILED");
+    assert_eq!(MacroState::EmergencyStopped.as_str(), "EMERGENCY_STOPPED");
 }
 
 #[test]

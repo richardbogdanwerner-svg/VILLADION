@@ -32,6 +32,17 @@ pub struct MetricsSnapshot {
     pub rejected_stale_frames: u64,
     /// "active" while a run owns the worker, else "idle".
     pub worker_status: String,
+    // --- Macro reliability monitor (all values come from the engine) ---
+    pub completed_actions: u64,
+    pub failed_actions: u64,
+    pub average_action_duration_ms: f64,
+    pub last_requested_delay_ms: Option<f64>,
+    pub last_actual_delay_ms: Option<f64>,
+    /// actual delay minus requested delay (ms); negative when early.
+    pub last_timing_deviation_ms: Option<f64>,
+    pub missed_deadlines: u64,
+    pub cancellation_status: String,
+    pub last_error: Option<String>,
 }
 
 /// Compact sample for charts. Real measurements only.
@@ -130,6 +141,26 @@ impl MetricsHub {
                 "idle"
             }
             .to_string(),
+            completed_actions: engine.completed_actions,
+            failed_actions: engine.failed_actions,
+            average_action_duration_ms: engine.average_action_duration_ms,
+            last_requested_delay_ms: engine
+                .last_action_timing
+                .as_ref()
+                .and_then(|t| t.requested_delay_ms),
+            last_actual_delay_ms: engine
+                .last_action_timing
+                .as_ref()
+                .and_then(|t| t.actual_delay_ms),
+            last_timing_deviation_ms: engine.last_action_timing.as_ref().and_then(|t| {
+                match (t.requested_delay_ms, t.actual_delay_ms) {
+                    (Some(requested), Some(actual)) => Some(actual - requested),
+                    _ => None,
+                }
+            }),
+            missed_deadlines: engine.missed_deadlines,
+            cancellation_status: engine.cancellation_status.clone(),
+            last_error: engine.last_error.clone(),
         };
         inner.latest = Some(snapshot.clone());
         if inner.history.len() >= self.history_capacity {
@@ -185,6 +216,21 @@ mod tests {
             repeat_count: 0,
             elapsed_seconds: 1.5,
             actions_executed: 7,
+            completed_actions: 7,
+            failed_actions: 1,
+            average_action_duration_ms: 12.5,
+            last_action_timing: Some(macro_engine::ActionTiming {
+                action_index: 2,
+                action_label: "Wait - 0.10-0.10 s".into(),
+                requested_delay_ms: Some(100.0),
+                actual_delay_ms: Some(104.0),
+                execution_ms: 104.1,
+                scheduling_overhead_ms: 4.0,
+                missed_deadline: false,
+            }),
+            missed_deadlines: 2,
+            cancellation_status: "none".into(),
+            last_error: Some("none yet".into()),
             ..EngineSnapshot::default()
         }
     }
@@ -215,6 +261,15 @@ mod tests {
         assert_eq!(metrics.detection_success_rate, 0.8);
         assert_eq!(metrics.worker_status, "active");
         assert_eq!(metrics.frames_captured, 100);
+        assert_eq!(metrics.completed_actions, 7);
+        assert_eq!(metrics.failed_actions, 1);
+        assert_eq!(metrics.average_action_duration_ms, 12.5);
+        assert_eq!(metrics.last_requested_delay_ms, Some(100.0));
+        assert_eq!(metrics.last_actual_delay_ms, Some(104.0));
+        assert_eq!(metrics.last_timing_deviation_ms, Some(4.0));
+        assert_eq!(metrics.missed_deadlines, 2);
+        assert_eq!(metrics.cancellation_status, "none");
+        assert_eq!(metrics.last_error.as_deref(), Some("none yet"));
         assert_eq!(
             metrics.frame_acquisition_fps, 0.0,
             "first sample has no time base yet"
@@ -222,7 +277,7 @@ mod tests {
 
         thread::sleep(Duration::from_millis(60));
         let next = hub.sample(
-            &engine(MacroState::Stopped),
+            &engine(MacroState::Completed),
             &fusion,
             BufferStats {
                 pushed: 160,

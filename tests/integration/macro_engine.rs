@@ -17,6 +17,7 @@ fn fast_config() -> RuntimeConfig {
         max_cycles_per_minute: 0,
         detection_poll_interval_ms: 10,
         verbose_actions: false,
+        scheduling_precision_ms: 5,
     }
 }
 
@@ -38,7 +39,7 @@ fn finite_macro_completes_and_records_statistics() {
     let model = quick_macro("Two cycles", 2);
     engine.start(model.clone(), fast_config()).unwrap();
     assert!(engine.wait_until_idle(Duration::from_secs(5)));
-    assert_eq!(engine.state(), MacroState::Stopped);
+    assert_eq!(engine.state(), MacroState::Completed);
     let snapshot = engine.snapshot();
     assert_eq!(snapshot.macro_name.as_deref(), Some("Two cycles"));
     assert_eq!(snapshot.cycle, 2);
@@ -87,7 +88,7 @@ fn start_is_rejected_while_running_and_allowed_after_stop() {
     );
     assert!(engine.stop("test stop"));
     assert!(engine.wait_until_idle(Duration::from_secs(3)));
-    assert_eq!(engine.state(), MacroState::Stopped);
+    assert_eq!(engine.state(), MacroState::Completed);
     // Starting again after STOPPED is valid.
     engine
         .start(quick_macro("After stop", 1), fast_config())
@@ -143,7 +144,11 @@ fn pause_and_resume_exclude_paused_time() {
         Duration::from_secs(1)
     ));
     assert!(engine.pause());
-    assert_eq!(engine.state(), MacroState::Paused);
+    assert!(wait_for_state(
+        &engine,
+        MacroState::Paused,
+        Duration::from_secs(1)
+    ));
     std::thread::sleep(Duration::from_millis(250));
     assert_eq!(
         engine.state(),
@@ -245,7 +250,8 @@ fn emergency_stop_reports_emergency_status() {
     let result = engine.snapshot().last_result.unwrap();
     assert_eq!(result.status, RunStatus::EmergencyStopped);
     assert!(result.reason.to_lowercase().contains("emergency"));
-    assert_eq!(engine.state(), MacroState::Stopped);
+    assert_eq!(engine.state(), MacroState::EmergencyStopped);
+    assert_eq!(engine.snapshot().cancellation_status, "emergency stop");
     engine.shutdown();
 }
 
@@ -259,7 +265,7 @@ fn input_failure_moves_engine_to_error_state() {
         .start(quick_macro("Fails", 1), fast_config())
         .unwrap();
     assert!(engine.wait_until_idle(Duration::from_secs(3)));
-    assert_eq!(engine.state(), MacroState::Error);
+    assert_eq!(engine.state(), MacroState::Failed);
     let snapshot = engine.snapshot();
     let result = snapshot.last_result.unwrap();
     assert_eq!(result.status, RunStatus::Failed);
@@ -284,7 +290,7 @@ fn repeated_start_stop_cycles_are_stable() {
             engine.wait_until_idle(Duration::from_secs(3)),
             "run {i} did not finish"
         );
-        assert_eq!(engine.state(), MacroState::Stopped);
+        assert_eq!(engine.state(), MacroState::Completed);
         assert_eq!(
             engine.snapshot().last_result.unwrap().status,
             RunStatus::Completed
@@ -436,7 +442,7 @@ fn color_actions_wait_detect_and_branch() {
         "{}",
         result.reason
     );
-    assert_eq!(engine.state(), MacroState::Stopped);
+    assert_eq!(engine.state(), MacroState::Completed);
     assert!(
         engine.snapshot().detection_polls >= 2,
         "must poll more than once before timeout"
@@ -533,5 +539,52 @@ fn repeat_expands_the_next_action_only() {
     let result = engine.snapshot().last_result.unwrap();
     assert_eq!(result.status, RunStatus::Completed);
     assert_eq!(result.actions_executed, 4, "3 keys + 1 stop action");
+    engine.shutdown();
+}
+
+#[test]
+fn reliability_monitor_records_measured_action_timing() {
+    let backend = Arc::new(RecordingBackend::new());
+    let engine = MacroEngine::new(backend, Arc::new(ScriptedProvider::default()));
+    let model = Macro::create(
+        "Timed wait",
+        "",
+        1,
+        vec![Action::Wait {
+            min_seconds: 0.06,
+            max_seconds: 0.06,
+        }],
+    )
+    .unwrap();
+    engine.start(model, fast_config()).unwrap();
+    assert!(engine.wait_until_idle(Duration::from_secs(3)));
+    let snapshot = engine.snapshot();
+    assert_eq!(snapshot.completed_actions, 1);
+    assert_eq!(snapshot.failed_actions, 0);
+    assert_eq!(snapshot.cancellation_status, "none");
+    assert!(
+        snapshot.average_action_duration_ms >= 55.0,
+        "average action duration must come from the real wait: {}",
+        snapshot.average_action_duration_ms
+    );
+    let timing = snapshot.last_action_timing.expect("timing record");
+    assert_eq!(timing.action_index, 0);
+    let requested = timing.requested_delay_ms.expect("requested delay");
+    let actual = timing.actual_delay_ms.expect("actual delay");
+    assert!((requested - 60.0).abs() < 0.001, "requested {requested}");
+    assert!(
+        actual >= requested,
+        "actual {actual} < requested {requested}"
+    );
+    assert!(timing.execution_ms >= actual);
+    let expected_overhead = (actual - requested).max(0.0);
+    assert!((timing.scheduling_overhead_ms - expected_overhead).abs() < 0.001);
+    assert_eq!(timing.missed_deadline, expected_overhead > 5.0);
+    assert_eq!(snapshot.missed_deadlines, u64::from(timing.missed_deadline));
+    assert!(
+        timing.action_label.starts_with("Wait - "),
+        "label was {}",
+        timing.action_label
+    );
     engine.shutdown();
 }

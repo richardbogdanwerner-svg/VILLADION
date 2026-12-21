@@ -149,6 +149,14 @@ pub struct VilladionApp {
     pub test_threshold: f32,
     pub test_result: Option<vision_engine::DetectionResult>,
     pub fusion_result: Option<vision_engine::DetectionResult>,
+    // Color tracking preview and profile files
+    pub preview_mode: usize,
+    pub preview_enabled: bool,
+    pub preview_texture: Option<eframe::egui::TextureHandle>,
+    pub preview_frame: Option<villadion_core::Frame>,
+    pub preview_last: Instant,
+    pub preview_info: String,
+    pub profile_path: String,
 
     // Settings
     pub settings_draft: AppSettings,
@@ -200,6 +208,13 @@ impl VilladionApp {
             test_threshold: settings.image_detection.threshold as f32,
             test_result: None,
             fusion_result: None,
+            preview_mode: 0,
+            preview_enabled: false,
+            preview_texture: None,
+            preview_frame: None,
+            preview_last: Instant::now() - Duration::from_secs(1),
+            preview_info: String::new(),
+            profile_path: String::new(),
             settings_draft: settings,
             settings_message: String::new(),
             log_export_path: String::new(),
@@ -296,9 +311,9 @@ impl VilladionApp {
                     let state = self.status.engine.state;
                     let state_color = match state {
                         MacroState::Running => colors.success,
-                        MacroState::Paused => colors.warning,
-                        MacroState::Error => colors.danger,
-                        MacroState::Initializing | MacroState::Stopping => colors.accent,
+                        MacroState::Pausing | MacroState::Paused => colors.warning,
+                        MacroState::Failed | MacroState::EmergencyStopped => colors.danger,
+                        MacroState::Starting | MacroState::Stopping => colors.accent,
                         _ => colors.muted,
                     };
                     ui.label(
@@ -335,14 +350,17 @@ impl VilladionApp {
                         {
                             self.info("Stopping macro");
                         }
-                        let pause_label = if self.status.engine.state == MacroState::Paused {
+                        let pause_label = if matches!(
+                            self.status.engine.state,
+                            MacroState::Paused | MacroState::Pausing
+                        ) {
                             "Resume"
                         } else {
                             "Pause"
                         };
                         let can_pause = matches!(
                             self.status.engine.state,
-                            MacroState::Running | MacroState::Paused
+                            MacroState::Running | MacroState::Pausing | MacroState::Paused
                         );
                         if ui
                             .add_enabled(can_pause, egui::Button::new(pause_label))

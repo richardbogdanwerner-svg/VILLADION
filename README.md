@@ -20,10 +20,10 @@ The starter keys (`1` for cast and `1` for reel) and delays are examples. Change
 
 | Area | What you get |
 | --- | --- |
-| **Dashboard** | Macro state (IDLE, INITIALIZING, RUNNING, PAUSED, STOPPING, STOPPED, ERROR), active macro, quick controls (Start, Pause/Resume, Stop, Emergency stop) and the execution log. |
+| **Dashboard** | Macro state (IDLE, STARTING, RUNNING, PAUSING, PAUSED, STOPPING, COMPLETED, FAILED, EMERGENCY_STOPPED), active macro, quick controls (Start, Pause/Resume, Stop, Emergency stop), reliability monitor (action timing, missed deadlines, cancellation) and the execution log. |
 | **Fishing Macro** | Configurable cast key, reel key, cast wait, reel hold, recover delay, random ranges, repeat count and an optional bite-alert template. Generates a real macro from the recipe and runs it. |
 | **Macro Editor** | Create, edit, duplicate, delete, import and export macros. Actions: keyboard (tap or hold), wait, mouse click, repeat, image condition, stop, detect color, wait for color to appear/disappear, check detection status, wait for tracking id. JSON mode for direct editing. |
-| **Image Recognition** | Template library (PNG/JPEG/BMP), colour profiles with HSV intervals, fusion of template + colour results, live test against the current frame, colour tracking with persistent ids. No fixed screen coordinates. |
+| **Image Recognition** | Live preview in three modes (original screenshot, colour mask, detection overlay with tracking ids), eyedropper to pick a colour from the frame, template library (PNG/JPEG/BMP), colour profiles with HSV intervals and create/edit/duplicate/delete/import/export JSON, fusion of template + colour results, live test against the current frame, colour tracking with persistent ids. No fixed screen coordinates. |
 | **Statistics** | Total cycles, today, sessions, total runtime, cycles by macro and recent sessions, persisted to `stats.json`. |
 | **Settings** | Hotkeys, input and cycle rate limits, detection intervals, start countdown, focus guard, theme (Navy, Midnight, Graphite), logging options, backup/restore, export diagnostic logs and the diagnostic console. |
 | **Safety** | Explicit start only (no global start hotkey), start countdown, pause releases held inputs, focus-loss auto-pause, emergency-stop hotkey, input fail-safe backend, execution log and rotating log file. |
@@ -32,7 +32,7 @@ The starter keys (`1` for cast and `1` for reel) and delays are examples. Change
 
 ## Build and run
 
-Requirements: Rust 1.80 or newer with Cargo. On Linux, the desktop binary also needs the standard X11/Wayland development libraries used by `eframe`/`winit` (for example `libxkbcommon`, `libwayland-dev`, `libx11-dev`).
+Requirements: Rust 1.80 or newer with Cargo. No Python and no OpenCV libraries are needed. On Linux, the desktop binary also needs the standard X11/Wayland development libraries used by `eframe`/`winit` (for example `libxkbcommon`, `libwayland-dev`, `libx11-dev`).
 
 ```sh
 cargo check --workspace
@@ -100,7 +100,10 @@ Corrupt JSON files are renamed to `*.json.corrupt` and replaced with defaults or
 ## Documentation
 
 - [Architecture](docs/architecture.md)
+- [Macro execution and reliability](docs/macro-execution.md)
+- [Color tracking and profile guide](docs/color-tracking.md)
 - [Configuration reference](docs/configuration.md)
+- [V3 QA report](VILLADION_V3_QA_REPORT.md)
 - [Testing](docs/testing.md)
 - [Troubleshooting](docs/troubleshooting.md)
 - [Release and build](docs/release.md)

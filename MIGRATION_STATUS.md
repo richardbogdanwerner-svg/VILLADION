@@ -1,6 +1,6 @@
 # Migration status: VILLADION Python → VILLADION REBORN (Rust)
 
-Branch: `migration/villadion-reborn` (based on `feature/villadion-macro-reliability` @ `56372d5`)  
+Branch: `feature/villadion-macro-reliability` (V3 work; it contains `migration/villadion-reborn` @ `d35a943`)  
 Workspace version: 3.0.0
 
 ## Summary
@@ -24,6 +24,15 @@ The full application is now implemented as a native Rust Cargo workspace: 12 lib
 | `tests/test_core.py`, `test_ui_smoke.py` | `tests/` (integration, regression, performance) + unit tests in crates | Done |
 | Windows capture/input/hotkeys (PyAutoGUI/pynput) | `crates/platform-windows` (GDI, keybd_event/mouse_event, RegisterHotKey) | Implemented; type-checked for Windows; not run on Windows here |
 
+## V3 delta on this branch
+
+- States renamed and extended: IDLE, STARTING, RUNNING, PAUSING, PAUSED, STOPPING, COMPLETED, FAILED, EMERGENCY_STOPPED; pause passes through PAUSING.
+- Per-action timing (`ActionTiming`) and reliability-monitor fields in `EngineSnapshot`, `MetricsSnapshot` and the Dashboard.
+- `scheduling_precision_ms` is passed from settings to the engine and used as the wait slice and missed-deadline tolerance.
+- Image Recognition page: live preview (original / mask / overlay), eyedropper, profile duplicate/import/export.
+- Color tracking stays pure Rust; OpenCV is not installed and cannot be built here (see `docs/known-limitations.md` item 4 and `VILLADION_V3_QA_REPORT.md`).
+- See [VILLADION_V3_QA_REPORT.md](VILLADION_V3_QA_REPORT.md) for the full V3 report.
+
 ## Checks run on Linux (Ubuntu 24.04, rustc 1.100.1)
 
 | Check | Result |
@@ -31,9 +40,9 @@ The full application is now implemented as a native Rust Cargo workspace: 12 lib
 | `cargo fmt --all -- --check` | Pass |
 | `cargo clippy --workspace --all-targets --all-features -- -D warnings` | Pass |
 | `cargo check --workspace` | Pass |
-| `cargo test --workspace` | Pass |
+| `cargo test --workspace` | Pass (108 tests) |
 | `cargo check --workspace --target x86_64-pc-windows-msvc` | Pass (type-check only) |
-| `cargo build --release --workspace` | See QA report for the last result |
+| `cargo build --release --workspace` | Pass (exit 0, 53.98 s) |
 
 The exact commands and outcomes are in [docs/qa-verified-vs-unverified.md](docs/qa-verified-vs-unverified.md).
 

@@ -1,6 +1,7 @@
 //! The six pages of the desktop UI. Every control calls a real subsystem.
 
 use std::path::Path;
+use std::time::{Duration, Instant};
 
 use eframe::egui::{Color32, RichText};
 use macro_engine::{
@@ -412,8 +413,8 @@ pub fn dashboard(app: &mut VilladionApp, ui: &mut egui::Ui) {
                             app.error("Select a macro first. Create one on the Macro Editor page.");
                         }
                     }
-                    let pause_label = if engine.state == macro_engine::MacroState::Paused { "Resume" } else { "Pause" };
-                    if ui.add_enabled(matches!(engine.state, macro_engine::MacroState::Running | macro_engine::MacroState::Paused), egui::Button::new(pause_label)).clicked() {
+                    let pause_label = if matches!(engine.state, macro_engine::MacroState::Paused | macro_engine::MacroState::Pausing) { "Resume" } else { "Pause" };
+                    if ui.add_enabled(matches!(engine.state, macro_engine::MacroState::Running | macro_engine::MacroState::Pausing | macro_engine::MacroState::Paused), egui::Button::new(pause_label)).clicked() {
                         let _ = app.controller.core().toggle_pause();
                     }
                     if ui.add_enabled(engine.state.is_active(), egui::Button::new("Stop")).clicked() {
@@ -447,6 +448,7 @@ pub fn dashboard(app: &mut VilladionApp, ui: &mut egui::Ui) {
                 ui.label(format!("Actions executed: {}", engine.actions_executed));
                 ui.label(format!("Input events sent: {}", engine.input_events));
                 ui.label(format!("Errors: {}", engine.errors));
+                ui.label(format!("Cancellation: {}", engine.cancellation_status));
                 if let Some(err) = &engine.last_error {
                     ui.colored_label(colors.warning, format!("Last error: {err}"));
                 }
@@ -498,6 +500,36 @@ pub fn dashboard(app: &mut VilladionApp, ui: &mut egui::Ui) {
                         ui.end_row();
                         ui.label("Total runs");
                         ui.label(m.total_runs.to_string());
+                        ui.end_row();
+                        ui.label("Completed / failed actions");
+                        ui.label(format!("{} / {}", m.completed_actions, m.failed_actions));
+                        ui.end_row();
+                        ui.label("Average action duration");
+                        ui.label(format!("{:.2} ms", m.average_action_duration_ms));
+                        ui.end_row();
+                        ui.label("Last delay (requested / actual)");
+                        ui.label(
+                            match (m.last_requested_delay_ms, m.last_actual_delay_ms) {
+                                (Some(req), Some(act)) => format!("{req:.1} / {act:.1} ms"),
+                                _ => "n/a".into(),
+                            },
+                        );
+                        ui.end_row();
+                        ui.label("Timing deviation");
+                        ui.label(
+                            m.last_timing_deviation_ms
+                                .map(|v| format!("{v:+.2} ms"))
+                                .unwrap_or_else(|| "n/a".into()),
+                        );
+                        ui.end_row();
+                        ui.label("Missed deadlines");
+                        ui.label(m.missed_deadlines.to_string());
+                        ui.end_row();
+                        ui.label("Cancellation");
+                        ui.label(m.cancellation_status.clone());
+                        ui.end_row();
+                        ui.label("Last error");
+                        ui.label(m.last_error.clone().unwrap_or_else(|| "none".into()));
                         ui.end_row();
                     });
                 } else {
@@ -1346,8 +1378,244 @@ fn branch_combo(ui: &mut egui::Ui, id: &str, value: &mut usize) {
 
 // --------------------------------------------------------------------- Vision
 
+fn set_preview_pixel(rgb: &mut [u8], width: usize, height: usize, x: i32, y: i32, color: [u8; 3]) {
+    if x < 0 || y < 0 || x as usize >= width || y as usize >= height {
+        return;
+    }
+    let index = (y as usize * width + x as usize) * 3;
+    if index + 2 < rgb.len() {
+        rgb[index..index + 3].copy_from_slice(&color);
+    }
+}
+
+/// Build the RGB bytes for one preview mode and a short status line.
+fn build_color_preview(
+    frame: &villadion_core::Frame,
+    profile: Option<&color_tracking::ColorProfile>,
+    mode: usize,
+) -> (Vec<u8>, String) {
+    match mode {
+        1 => match profile {
+            Some(profile) => {
+                let (mask, (ox, oy)) = color_tracking::mask_image(frame, profile);
+                let (x0, y0, rw, rh) = match profile.roi {
+                    Some([rx, ry, rw, rh]) => {
+                        let x0 = rx.clamp(0, frame.width as i32);
+                        let y0 = ry.clamp(0, frame.height as i32);
+                        let x1 = (rx + rw).clamp(x0, frame.width as i32);
+                        let y1 = (ry + rh).clamp(y0, frame.height as i32);
+                        (x0, y0, (x1 - x0).max(1) as usize, (y1 - y0).max(1) as usize)
+                    }
+                    None => (0, 0, frame.width as usize, frame.height as usize),
+                };
+                let mut rgb = vec![0u8; frame.width as usize * frame.height as usize * 3];
+                for row in 0..rh {
+                    for col in 0..rw {
+                        let value = mask.get(row * rw + col).copied().unwrap_or(0);
+                        set_preview_pixel(
+                            &mut rgb,
+                            frame.width as usize,
+                            frame.height as usize,
+                            x0 + col as i32,
+                            y0 + row as i32,
+                            [value, value, value],
+                        );
+                    }
+                }
+                (
+                    rgb,
+                    format!(
+                        "Mask for '{}' in region {}x{} at ({}, {})",
+                        profile.name, rw, rh, ox, oy
+                    ),
+                )
+            }
+            None => (
+                frame.rgb.clone(),
+                "Select or create a color profile first.".into(),
+            ),
+        },
+        2 => match profile {
+            Some(profile) => {
+                let mut tracker = color_tracking::ColorTracker::new(profile.clone());
+                let result = tracker.process(frame, Instant::now());
+                let mut rgb = frame.rgb.clone();
+                let width = frame.width as usize;
+                let height = frame.height as usize;
+                let mut ids = Vec::new();
+                for object in &result.objects {
+                    ids.push(format!(
+                        "{} at ({},{})",
+                        object.tracking_id, object.centroid.x, object.centroid.y
+                    ));
+                    let left = object.rect.x;
+                    let top = object.rect.y;
+                    let right = object.rect.x + object.rect.width as i32 - 1;
+                    let bottom = object.rect.y + object.rect.height as i32 - 1;
+                    for x in left..=right {
+                        set_preview_pixel(&mut rgb, width, height, x, top, [0, 255, 0]);
+                        set_preview_pixel(&mut rgb, width, height, x, bottom, [0, 255, 0]);
+                    }
+                    for y in top..=bottom {
+                        set_preview_pixel(&mut rgb, width, height, left, y, [0, 255, 0]);
+                        set_preview_pixel(&mut rgb, width, height, right, y, [0, 255, 0]);
+                    }
+                    let cx = object.centroid.x;
+                    let cy = object.centroid.y;
+                    for delta in -3..=3 {
+                        set_preview_pixel(&mut rgb, width, height, cx + delta, cy, [255, 255, 0]);
+                        set_preview_pixel(&mut rgb, width, height, cx, cy + delta, [255, 255, 0]);
+                    }
+                }
+                let id_text = if ids.is_empty() {
+                    "-".to_string()
+                } else {
+                    ids.join(", ")
+                };
+                (
+                    rgb,
+                    format!(
+                        "{} object(s) {}; processing {:.2} ms",
+                        result.objects.len(),
+                        id_text,
+                        result.processing_ms
+                    ),
+                )
+            }
+            None => (
+                frame.rgb.clone(),
+                "Select or create a color profile first.".into(),
+            ),
+        },
+        _ => (
+            frame.rgb.clone(),
+            format!("Frame #{} ({}x{})", frame.id, frame.width, frame.height),
+        ),
+    }
+}
+
+fn color_tracking_preview(app: &mut VilladionApp, ui: &mut egui::Ui) {
+    let colors = app.colors;
+    egui::Frame::default()
+        .fill(colors.panel)
+        .stroke(egui::Stroke::new(1.0_f32, colors.border))
+        .corner_radius(8)
+        .inner_margin(egui::Margin::same(12))
+        .show(ui, |ui| {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(
+                    RichText::new("Color tracking preview")
+                        .strong()
+                        .size(14.0)
+                        .color(colors.accent),
+                );
+                ui.separator();
+                let modes = ["Original screenshot", "Color mask", "Detection overlay"];
+                egui::ComboBox::from_id_salt("preview_mode_select")
+                    .selected_text(modes[app.preview_mode.min(2)])
+                    .width(170.0)
+                    .show_ui(ui, |ui| {
+                        for (index, label) in modes.iter().enumerate() {
+                            ui.selectable_value(&mut app.preview_mode, index, *label);
+                        }
+                    });
+                ui.checkbox(&mut app.preview_enabled, "Live");
+                if ui.button("Refresh frame").clicked() {
+                    app.preview_texture = None;
+                    app.preview_last = Instant::now() - Duration::from_secs(1);
+                }
+            });
+            let due = app.preview_enabled
+                && (app.preview_texture.is_none()
+                    || app.preview_last.elapsed() >= Duration::from_millis(200));
+            if due {
+                let profile: Option<color_tracking::ColorProfile> =
+                    if let Some(draft) = &app.profile_draft {
+                        draft.build().ok()
+                    } else if let Some(id) = &app.selected_profile {
+                        let core = app.controller.core();
+                        let loaded = core.fusion().profile_store().load(id).ok().flatten();
+                        loaded
+                    } else {
+                        None
+                    };
+                let core = app.controller.core();
+                if let Some(frame) = core.latest_frame() {
+                    let (rgb, info) =
+                        build_color_preview(&frame, profile.as_ref(), app.preview_mode);
+                    let image = egui::ColorImage::from_rgb(
+                        [frame.width as usize, frame.height as usize],
+                        &rgb,
+                    );
+                    app.preview_texture = Some(ui.ctx().load_texture(
+                        format!("villadion-preview-{}", frame.id),
+                        image,
+                        egui::TextureOptions::NEAREST,
+                    ));
+                    app.preview_info = info;
+                    app.preview_frame = Some(frame);
+                    app.preview_last = Instant::now();
+                } else {
+                    app.preview_info =
+                        "No captured frame yet (capture source is off or slow).".into();
+                }
+            }
+            if !app.preview_info.is_empty() {
+                ui.label(
+                    RichText::new(app.preview_info.clone())
+                        .size(11.0)
+                        .color(colors.muted),
+                );
+            }
+            let texture = app
+                .preview_texture
+                .as_ref()
+                .map(|texture| (texture.id(), texture.size_vec2()));
+            if let Some((texture_id, size_vec)) = texture {
+                let scale = (640.0_f32 / size_vec.x.max(1.0)).clamp(0.05, 1.0);
+                let size = egui::vec2(size_vec.x * scale, size_vec.y * scale);
+                let response =
+                    ui.add(egui::Image::new((texture_id, size)).sense(egui::Sense::click()));
+                if response.clicked() {
+                    let picked = response.interact_pointer_pos().and_then(|pos| {
+                        let rx = (pos.x - response.rect.min.x) / response.rect.width().max(1.0);
+                        let ry = (pos.y - response.rect.min.y) / response.rect.height().max(1.0);
+                        app.preview_frame.as_ref().map(|frame| {
+                            let x = ((rx.clamp(0.0, 0.999) * frame.width as f32) as u32)
+                                .min(frame.width.saturating_sub(1));
+                            let y = ((ry.clamp(0.0, 0.999) * frame.height as f32) as u32)
+                                .min(frame.height.saturating_sub(1));
+                            (frame.pixel(x, y), x, y)
+                        })
+                    });
+                    if let Some((rgb, x, y)) = picked {
+                        let hex = format!("#{:02x}{:02x}{:02x}", rgb[0], rgb[1], rgb[2]);
+                        app.new_profile_hex = hex.clone();
+                        if let Some(draft) = app.profile_draft.as_mut() {
+                            draft.hex = hex.clone();
+                        }
+                        app.info(format!("Eyedropper picked {hex} at ({x}, {y})"));
+                    }
+                }
+                ui.label(
+                    RichText::new("Click the preview to pick a pixel colour (eyedropper).")
+                        .size(10.0)
+                        .color(colors.muted),
+                );
+            } else if !app.preview_enabled {
+                ui.label(
+                    RichText::new("Preview is off. Turn on 'Live' or click 'Refresh frame'.")
+                        .size(11.0)
+                        .color(colors.muted),
+                );
+            }
+        });
+    ui.add_space(8.0);
+}
+
 pub fn image_recognition(app: &mut VilladionApp, ui: &mut egui::Ui) {
     let colors = app.colors;
+    color_tracking_preview(app, ui);
     ui.columns(2, |columns| {
         // Template matching card
         egui::Frame::default()
@@ -1740,6 +2008,83 @@ pub fn image_recognition(app: &mut VilladionApp, ui: &mut egui::Ui) {
                                 }
                                 let result = app.controller.core().fusion().color_detect(&target);
                                 app.test_result = Some(result);
+                            }
+                        }
+                    });
+                    ui.horizontal(|ui| {
+                        ui.label("Profile JSON path");
+                        ui.add(
+                            egui::TextEdit::singleline(&mut app.profile_path)
+                                .desired_width(190.0)
+                                .hint_text("/path/to/profile.json"),
+                        );
+                    });
+                    ui.horizontal_wrapped(|ui| {
+                        let built = app
+                            .profile_draft
+                            .as_ref()
+                            .and_then(|draft| draft.build().ok());
+                        if ui.button("Duplicate").clicked() {
+                            if let Some(profile) = &built {
+                                let core = app.controller.core();
+                                let result = core.fusion().profile_store().duplicate(profile);
+                                drop(core);
+                                match result {
+                                    Ok(clone) => {
+                                        app.controller.core().fusion().invalidate_profiles();
+                                        app.selected_profile = Some(clone.id.clone());
+                                        app.test_profile = clone.name.clone();
+                                        app.profile_draft =
+                                            Some(ProfileDraft::from_profile(&clone));
+                                        app.info(format!("Profile '{}' duplicated", clone.name));
+                                    }
+                                    Err(err) => {
+                                        app.error(format!("Could not duplicate profile: {err}"))
+                                    }
+                                }
+                            } else {
+                                app.error("Select a profile to duplicate");
+                            }
+                        }
+                        if ui.button("Import JSON").clicked() {
+                            let path = app.profile_path.trim().to_string();
+                            if path.is_empty() {
+                                app.error("Enter the path of a profile JSON file");
+                            } else {
+                                let core = app.controller.core();
+                                let result =
+                                    core.fusion().profile_store().import_file(Path::new(&path));
+                                drop(core);
+                                match result {
+                                    Ok(profile) => {
+                                        app.controller.core().fusion().invalidate_profiles();
+                                        app.selected_profile = Some(profile.id.clone());
+                                        app.test_profile = profile.name.clone();
+                                        app.profile_draft =
+                                            Some(ProfileDraft::from_profile(&profile));
+                                        app.info(format!("Profile '{}' imported", profile.name));
+                                    }
+                                    Err(err) => app.error(format!("Import failed: {err}")),
+                                }
+                            }
+                        }
+                        if ui.button("Export JSON").clicked() {
+                            let path = app.profile_path.trim().to_string();
+                            if path.is_empty() {
+                                app.error("Enter a path for the exported profile JSON file");
+                            } else if let Some(profile) = &built {
+                                let core = app.controller.core();
+                                let result = core
+                                    .fusion()
+                                    .profile_store()
+                                    .export_file(profile, Path::new(&path));
+                                drop(core);
+                                match result {
+                                    Ok(()) => app.info(format!("Profile exported to {path}")),
+                                    Err(err) => app.error(format!("Export failed: {err}")),
+                                }
+                            } else {
+                                app.error("Select a profile to export");
                             }
                         }
                     });

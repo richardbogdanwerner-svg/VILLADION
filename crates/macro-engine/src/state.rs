@@ -8,24 +8,28 @@ use crate::errors::{MacroError, MacroResult};
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum MacroState {
     Idle,
-    Initializing,
+    Starting,
     Running,
+    Pausing,
     Paused,
     Stopping,
-    Stopped,
-    Error,
+    Completed,
+    Failed,
+    EmergencyStopped,
 }
 
 impl MacroState {
     pub fn as_str(&self) -> &'static str {
         match self {
             MacroState::Idle => "IDLE",
-            MacroState::Initializing => "INITIALIZING",
+            MacroState::Starting => "STARTING",
             MacroState::Running => "RUNNING",
+            MacroState::Pausing => "PAUSING",
             MacroState::Paused => "PAUSED",
             MacroState::Stopping => "STOPPING",
-            MacroState::Stopped => "STOPPED",
-            MacroState::Error => "ERROR",
+            MacroState::Completed => "COMPLETED",
+            MacroState::Failed => "FAILED",
+            MacroState::EmergencyStopped => "EMERGENCY_STOPPED",
         }
     }
 
@@ -33,8 +37,9 @@ impl MacroState {
     pub fn is_active(&self) -> bool {
         matches!(
             self,
-            MacroState::Initializing
+            MacroState::Starting
                 | MacroState::Running
+                | MacroState::Pausing
                 | MacroState::Paused
                 | MacroState::Stopping
         )
@@ -44,7 +49,10 @@ impl MacroState {
     pub fn can_start(&self) -> bool {
         matches!(
             self,
-            MacroState::Idle | MacroState::Stopped | MacroState::Error
+            MacroState::Idle
+                | MacroState::Completed
+                | MacroState::Failed
+                | MacroState::EmergencyStopped
         )
     }
 
@@ -52,13 +60,22 @@ impl MacroState {
     pub fn allowed_transitions(&self) -> &'static [MacroState] {
         use MacroState::*;
         match self {
-            Idle => &[Initializing],
-            Initializing => &[Running, Stopping, Stopped, Error],
-            Running => &[Paused, Stopping, Stopped, Error],
-            Paused => &[Running, Stopping, Stopped, Error],
-            Stopping => &[Stopped, Error],
-            Stopped => &[Initializing],
-            Error => &[Initializing, Stopped],
+            Idle => &[Starting],
+            Starting => &[Running, Stopping, Completed, Failed, EmergencyStopped],
+            Running => &[Pausing, Stopping, Completed, Failed, EmergencyStopped],
+            Pausing => &[
+                Paused,
+                Running,
+                Stopping,
+                Completed,
+                Failed,
+                EmergencyStopped,
+            ],
+            Paused => &[Running, Stopping, Completed, Failed, EmergencyStopped],
+            Stopping => &[Completed, Failed, EmergencyStopped],
+            Completed => &[Starting],
+            Failed => &[Starting],
+            EmergencyStopped => &[Starting],
         }
     }
 
@@ -87,15 +104,21 @@ mod tests {
     fn valid_lifecycle_passes() {
         let path = [
             Idle,
-            Initializing,
+            Starting,
             Running,
+            Pausing,
             Paused,
             Running,
             Stopping,
-            Stopped,
-            Initializing,
+            Completed,
+            Starting,
             Running,
-            Stopped,
+            Stopping,
+            EmergencyStopped,
+            Starting,
+            Running,
+            Stopping,
+            Failed,
         ];
         for pair in path.windows(2) {
             let from = pair[0];
@@ -111,28 +134,34 @@ mod tests {
     fn invalid_transitions_are_rejected() {
         assert!(Idle.transition(Running).is_err());
         assert!(Idle.transition(Paused).is_err());
-        assert!(Stopped.transition(Running).is_err());
-        assert!(Paused.transition(Stopped).is_ok());
+        assert!(Completed.transition(Running).is_err());
+        assert!(Paused.transition(Completed).is_ok());
         assert!(Paused.transition(Stopping).is_ok());
-        assert!(Error.transition(Running).is_err());
-        assert!(Running.transition(Initializing).is_err());
+        assert!(Failed.transition(Running).is_err());
+        assert!(Running.transition(Starting).is_err());
         assert!(Stopping.transition(Running).is_err());
-        assert!(Initializing.transition(Error).is_ok());
+        assert!(Starting.transition(Failed).is_ok());
+        assert!(Pausing.transition(Paused).is_ok());
+        assert!(Running.transition(Paused).is_err());
+        assert!(EmergencyStopped.transition(Starting).is_ok());
     }
 
     #[test]
     fn every_state_has_a_label() {
         for state in [
             Idle,
-            Initializing,
+            Starting,
             Running,
+            Pausing,
             Paused,
             Stopping,
-            Stopped,
-            Error,
+            Completed,
+            Failed,
+            EmergencyStopped,
         ] {
             assert!(!state.as_str().is_empty());
         }
         assert_eq!(Running.as_str(), "RUNNING");
+        assert_eq!(EmergencyStopped.as_str(), "EMERGENCY_STOPPED");
     }
 }

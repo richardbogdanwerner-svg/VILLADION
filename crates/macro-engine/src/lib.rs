@@ -7,7 +7,9 @@ pub mod model;
 pub mod repository;
 pub mod state;
 
-pub use engine::{EngineEvent, EngineSnapshot, MacroEngine, RunResult, RunStatus, RuntimeConfig};
+pub use engine::{
+    ActionTiming, EngineEvent, EngineSnapshot, MacroEngine, RunResult, RunStatus, RuntimeConfig,
+};
 pub use errors::{MacroError, MacroResult};
 pub use model::{
     action_label, default_macros, fishing_macro, format_action_line, new_macro_id, Action, Branch,
