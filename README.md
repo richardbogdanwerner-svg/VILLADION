@@ -1,1 +1,3 @@
-PLACEHOLDER_FOR_FULL_README
+# VILLADION
+
+A lightweight, dark-themed Windows desktop app for configurable Roblox Fisch automation.
