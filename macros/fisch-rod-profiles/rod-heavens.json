@@ -1,0 +1,24 @@
+{
+  "rod_id": "fisch-heavens",
+  "brand": "Fisch",
+  "name": "Heaven's Rod",
+  "type": "rod",
+  "description": "A refined rod with a celestial theme, tuned for precise casting.",
+  "game": "Monster Hunter World / VILLA thematic",
+  "source": "public Fisch brand lore",
+  "attributes": {
+    "material": "Heaven's composite",
+    "length_cm": 180,
+    "weight_g": 100,
+    "power": "Medium",
+    "line_class": "LB",
+    "line_capacity": 40,
+    "flex": "Fast"
+  },
+  "use_cases": [
+    "precise casting",
+    "lure accuracy"
+  ],
+  "recommended_macro_style": "precision_cycle",
+  "notes": "Heaven's Rod favors accuracy over raw power."
+}

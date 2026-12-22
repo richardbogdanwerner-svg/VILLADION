@@ -1,1 +1,81 @@
-{}
+{
+  "$schema": "villadion-rod-index/v1",
+  "brand": "Fisch",
+  "description": "Index of Fisch rod profiles in the macros section.",
+  "generated_by": "VILLADION macro-reliability tooling",
+  "last_updated": "2026-12-22T00:00:00+00:00",
+  "rod_profiles": [
+    {
+      "file": "rod-carbon.json",
+      "rod_id": "fisch-carbon",
+      "name": "Carbon Rod",
+      "recommended_macro_style": "light_cycle"
+    },
+    {
+      "file": "rod-lucky.json",
+      "rod_id": "fisch-lucky",
+      "name": "Lucky Rod",
+      "recommended_macro_style": "quick_cycle"
+    },
+    {
+      "file": "rod-blazebringer.json",
+      "rod_id": "fisch-blazebringer",
+      "name": "Blazebringer Rod",
+      "recommended_macro_style": "heavy_cycle"
+    },
+    {
+      "file": "rod-boreal.json",
+      "rod_id": "fisch-boreal",
+      "name": "Boreal Rod",
+      "recommended_macro_style": "balanced_cycle"
+    },
+    {
+      "file": "rod-dead-mans.json",
+      "rod_id": "fisch-dead-mans",
+      "name": "Dead Man's Rod",
+      "recommended_macro_style": "heavy_cycle"
+    },
+    {
+      "file": "rod-heavens.json",
+      "rod_id": "fisch-heavens",
+      "name": "Heaven's Rod",
+      "recommended_macro_style": "precision_cycle"
+    },
+    {
+      "file": "rod-kraken.json",
+      "rod_id": "fisch-kraken",
+      "name": "Kraken Rod",
+      "recommended_macro_style": "heavy_cycle"
+    },
+    {
+      "file": "rod-rogue-singularities.json",
+      "rod_id": "fisch-rod-of-the-singularity",
+      "name": "Rod of the Singularity",
+      "recommended_macro_style": "special_cycle"
+    },
+    {
+      "file": "rod-depths.json",
+      "rod_id": "fisch-rod-of-the-depths",
+      "name": "Rod of the Depths",
+      "recommended_macro_style": "heavy_cycle"
+    },
+    {
+      "file": "rod-shady.json",
+      "rod_id": "fisch-shady",
+      "name": "Shady Rod",
+      "recommended_macro_style": "light_cycle"
+    },
+    {
+      "file": "rod-oscar.json",
+      "rod_id": "fisch-great-rod-of-oscar",
+      "name": "Great Rod of Oscar",
+      "recommended_macro_style": "heavy_cycle"
+    },
+    {
+      "file": "rod-pinions-aria.json",
+      "rod_id": "fisch-pinions-aria",
+      "name": "Pinion's Aria",
+      "recommended_macro_style": "balanced_cycle"
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "rod_id": "fisch-rod-of-the-depths",
+  "brand": "Fisch",
+  "name": "Rod of the Depths",
+  "type": "rod",
+  "description": "A deep-water rod with a longer backbone for heavier sink rates.",
+  "game": "Monster Hunter World / VILLA thematic",
+  "source": "public Fisch brand lore",
+  "attributes": {
+    "material": "Depths composite",
+    "length_cm": 195,
+    "weight_g": 135,
+    "power": "Heavy",
+    "line_class": "H",
+    "line_capacity": 62,
+    "flex": "Medium-Fast"
+  },
+  "use_cases": [
+    "deep water",
+    "heavy sinkers"
+  ],
+  "recommended_macro_style": "heavy_cycle",
+  "notes": "Rod of the Depths favors deep presentations."
+}

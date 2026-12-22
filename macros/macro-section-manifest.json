@@ -1,1 +1,44 @@
-{}
+{
+  "$schema": "villadion-macro-section-manifest/v1",
+  "section": "macros",
+  "description": "VILLADION macros section manifest. This section contains rod profiles and rod-specific working macros.",
+  "brand": "Fisch",
+  "generated_by": "VILLADION macro-reliability tooling",
+  "generated_at": "2026-12-22T03:30:00+00:00",
+  "contents": {
+    "rod_profiles_index": "macros/fisch-rod-profiles/rod-index.json",
+    "rod_profiles_dir": "macros/fisch-rod-profiles",
+    "rod_profiles": [
+      "rod-blazebringer.json",
+      "rod-boreal.json",
+      "rod-carbon.json",
+      "rod-dead-mans.json",
+      "rod-depths.json",
+      "rod-heavens.json",
+      "rod-kraken.json",
+      "rod-lucky.json",
+      "rod-oscar.json",
+      "rod-pinions-aria.json",
+      "rod-rogue-singularities.json",
+      "rod-shady.json"
+    ],
+    "working_macros_dir": "macros/working",
+    "working_macros": [
+      "rod-blazebringer_macro.json",
+      "rod-boreal_macro.json",
+      "rod-carbon_macro.json",
+      "rod-dead-mans_macro.json",
+      "rod-depths_macro.json",
+      "rod-heavens_macro.json",
+      "rod-kraken_macro.json",
+      "rod-lucky_macro.json",
+      "rod-oscar_macro.json",
+      "rod-pinions-aria_macro.json",
+      "rod-rogue-singularities_macro.json",
+      "rod-shady_macro.json"
+    ],
+    "note": "Each rod profile file 'rod-<id>.json' has a paired working macro file 'rod-<id>_macro.json'. To use a rod in VILLADION, upload the working macro file for that rod."
+  },
+  "rod_profile_schema": "villadion-rod-profile/v1",
+  "working_macro_schema": "villadion-macro/v1"
+}

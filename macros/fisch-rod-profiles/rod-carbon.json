@@ -1,1 +1,25 @@
-{}
+{
+  "rod_id": "fisch-carbon",
+  "brand": "Fisch",
+  "name": "Carbon Rod",
+  "type": "rod",
+  "description": "A lightweight carbon rod suited to light rigging and precise lure work.",
+  "game": "Monster Hunter World / VILLA thematic",
+  "source": "public Fisch lore and brand materials",
+  "attributes": {
+    "material": "Carbon",
+    "length_cm": 180,
+    "weight_g": 95,
+    "power": "Medium-Light",
+    "line_class": "LB",
+    "line_capacity": 40,
+    "flex": "Medium"
+  },
+  "use_cases": [
+    "light lures",
+    "fine rigs",
+    "shore casting"
+  ],
+  "recommended_macro_style": "light_cycle",
+  "notes": "Carbon profile is the entry rod in the Fisch set."
+}

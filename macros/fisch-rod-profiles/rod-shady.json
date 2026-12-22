@@ -1,0 +1,24 @@
+{
+  "rod_id": "fisch-shady",
+  "brand": "Fisch",
+  "name": "Shady Rod",
+  "type": "rod",
+  "description": "A low-profile rod with a stealthy theme for subtle presentations.",
+  "game": "Monster Hunter World / VILLA thematic",
+  "source": "public Fisch brand lore",
+  "attributes": {
+    "material": "Shady composite",
+    "length_cm": 170,
+    "weight_g": 90,
+    "power": "Medium-Light",
+    "line_class": "LB",
+    "line_capacity": 38,
+    "flex": "Medium"
+  },
+  "use_cases": [
+    "subtle lures",
+    "light rigs"
+  ],
+  "recommended_macro_style": "light_cycle",
+  "notes": "Shady Rod suits quiet presentations."
+}

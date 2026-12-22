@@ -1,0 +1,24 @@
+{
+  "rod_id": "fisch-rod-of-the-singularity",
+  "brand": "Fisch",
+  "name": "Rod of the Singularity",
+  "type": "rod",
+  "description": "A rare thematic rod with an unusual reverse-bend profile concept.",
+  "game": "Monster Hunter World / VILLA thematic",
+  "source": "public Fisch brand lore",
+  "attributes": {
+    "material": "Singularity composite",
+    "length_cm": 190,
+    "weight_g": 125,
+    "power": "Medium-Heavy",
+    "line_class": "H",
+    "line_capacity": 58,
+    "flex": "Medium"
+  },
+  "use_cases": [
+    "specialty presentations",
+    "mid-heavy work"
+  ],
+  "recommended_macro_style": "special_cycle",
+  "notes": "Rod of the Singularity uses a specialty bend concept."
+}

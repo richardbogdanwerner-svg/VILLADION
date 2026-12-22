@@ -1,0 +1,41 @@
+{
+  "schema": "villadion-macro/v1",
+  "id": "fisch-fisch-carbon-macro",
+  "name": "VILLADION: Carbon Rod",
+  "description": "Working macro for the Fisch Carbon Rod. Upload this file to use the Carbon Rod in VILLADION.",
+  "repeat_count": 0,
+  "actions": [
+    {
+      "type": "key",
+      "params": {
+        "key": "1",
+        "mode": "tap"
+      }
+    },
+    {
+      "type": "wait",
+      "params": {
+        "min_seconds": 1.5,
+        "max_seconds": 2.5
+      }
+    },
+    {
+      "type": "key",
+      "params": {
+        "key": "1",
+        "mode": "hold",
+        "duration_min": 0.8,
+        "duration_max": 1.5
+      }
+    },
+    {
+      "type": "wait",
+      "params": {
+        "min_seconds": 0.8,
+        "max_seconds": 1.4
+      }
+    }
+  ],
+  "created_at": "2026-12-22T03:30:00+00:00",
+  "updated_at": "2026-12-22T03:30:00+00:00"
+}

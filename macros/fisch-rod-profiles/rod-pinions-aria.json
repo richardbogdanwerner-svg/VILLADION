@@ -1,0 +1,24 @@
+{
+  "rod_id": "fisch-pinions-aria",
+  "brand": "Fisch",
+  "name": "Pinion's Aria",
+  "type": "rod",
+  "description": "An elegant rod with a musical theme, tuned for balanced rhythm cycles.",
+  "game": "Monster Hunter World / VILLA thematic",
+  "source": "public Fisch brand lore",
+  "attributes": {
+    "material": "Pinion composite",
+    "length_cm": 182,
+    "weight_g": 108,
+    "power": "Medium",
+    "line_class": "LB",
+    "line_capacity": 42,
+    "flex": "Medium"
+  },
+  "use_cases": [
+    "balanced cycles",
+    "general lure work"
+  ],
+  "recommended_macro_style": "balanced_cycle",
+  "notes": "Pinion's Aria favors a steady rhythm style."
+}

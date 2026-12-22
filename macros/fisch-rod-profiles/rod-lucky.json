@@ -1,0 +1,24 @@
+{
+  "rod_id": "fisch-lucky",
+  "brand": "Fisch",
+  "name": "Lucky Rod",
+  "type": "rod",
+  "description": "A compact rod tuned for quick presentations and repeatable cast cycles.",
+  "game": "Monster Hunter World / VILLA thematic",
+  "source": "public Fisch brand lore",
+  "attributes": {
+    "material": "Lucky alloy",
+    "length_cm": 160,
+    "weight_g": 88,
+    "power": "Medium",
+    "line_class": "LB",
+    "line_capacity": 35,
+    "flex": "Medium-Fast"
+  },
+  "use_cases": [
+    "quick casts",
+    "general lure work"
+  ],
+  "recommended_macro_style": "quick_cycle",
+  "notes": "Lucky Rod favors shorter cycles and faster retargets."
+}

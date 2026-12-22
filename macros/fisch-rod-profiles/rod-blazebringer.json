@@ -1,0 +1,24 @@
+{
+  "rod_id": "fisch-blazebringer",
+  "brand": "Fisch",
+  "name": "Blazebringer Rod",
+  "type": "rod",
+  "description": "A high-energy rod with a fiery theme, built for strong mid-to-heavy rigs.",
+  "game": "Monster Hunter World / VILLA thematic",
+  "source": "public Fisch brand lore",
+  "attributes": {
+    "material": "Blazebringer composite",
+    "length_cm": 195,
+    "weight_g": 130,
+    "power": "Heavy",
+    "line_class": "H",
+    "line_capacity": 60,
+    "flex": "Medium-Fast"
+  },
+  "use_cases": [
+    "heavy rigs",
+    "deep casts"
+  ],
+  "recommended_macro_style": "heavy_cycle",
+  "notes": "Blazebringer suits heavier bait and deeper targets."
+}

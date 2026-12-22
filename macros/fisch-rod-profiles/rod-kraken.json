@@ -1,0 +1,24 @@
+{
+  "rod_id": "fisch-kraken",
+  "brand": "Fisch",
+  "name": "Kraken Rod",
+  "type": "rod",
+  "description": "A sea-legend rod built for big presentations and heavy line loads.",
+  "game": "Monster Hunter World / VILLA thematic",
+  "source": "public Fisch brand lore",
+  "attributes": {
+    "material": "Kraken composite",
+    "length_cm": 200,
+    "weight_g": 140,
+    "power": "Heavy",
+    "line_class": "H",
+    "line_capacity": 65,
+    "flex": "Medium-Fast"
+  },
+  "use_cases": [
+    "big rigs",
+    "heavy line"
+  ],
+  "recommended_macro_style": "heavy_cycle",
+  "notes": "Kraken Rod is aimed at the strongest presentations."
+}

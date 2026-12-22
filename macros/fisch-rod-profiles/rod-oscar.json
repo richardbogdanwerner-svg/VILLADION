@@ -1,0 +1,24 @@
+{
+  "rod_id": "fisch-great-rod-of-oscar",
+  "brand": "Fisch",
+  "name": "Great Rod of Oscar",
+  "type": "rod",
+  "description": "A grand rod with an ornate Oscar theme, built as a flagship profile.",
+  "game": "Monster Hunter World / VILLA thematic",
+  "source": "public Fisch brand lore",
+  "attributes": {
+    "material": "Oscar composite",
+    "length_cm": 205,
+    "weight_g": 150,
+    "power": "Heavy",
+    "line_class": "H",
+    "line_capacity": 70,
+    "flex": "Medium-Fast"
+  },
+  "use_cases": [
+    "flagship heavy rigs",
+    "big lure work"
+  ],
+  "recommended_macro_style": "heavy_cycle",
+  "notes": "Great Rod of Oscar is the flagship heavy profile."
+}

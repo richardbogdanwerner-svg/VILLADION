@@ -1,0 +1,24 @@
+{
+  "rod_id": "fisch-dead-mans",
+  "brand": "Fisch",
+  "name": "Dead Man's Rod",
+  "type": "rod",
+  "description": "A dark-themed rod with a rugged profile for demanding rigs.",
+  "game": "Monster Hunter World / VILLA thematic",
+  "source": "public Fisch brand lore",
+  "attributes": {
+    "material": "Dead Man's composite",
+    "length_cm": 185,
+    "weight_g": 120,
+    "power": "Medium-Heavy",
+    "line_class": "H",
+    "line_capacity": 55,
+    "flex": "Medium-Fast"
+  },
+  "use_cases": [
+    "demanding rigs",
+    "rougher conditions"
+  ],
+  "recommended_macro_style": "heavy_cycle",
+  "notes": "Dead Man's Rod suits heavier presentation."
+}

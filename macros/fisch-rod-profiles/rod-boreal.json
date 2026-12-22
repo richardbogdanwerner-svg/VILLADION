@@ -1,0 +1,24 @@
+{
+  "rod_id": "fisch-boreal",
+  "brand": "Fisch",
+  "name": "Boreal Rod",
+  "type": "rod",
+  "description": "A cold-climate rod with a balanced build for temperate waters.",
+  "game": "Monster Hunter World / VILLA thematic",
+  "source": "public Fisch brand lore",
+  "attributes": {
+    "material": "Boreal wood composite",
+    "length_cm": 175,
+    "weight_g": 105,
+    "power": "Medium",
+    "line_class": "LB",
+    "line_capacity": 45,
+    "flex": "Medium"
+  },
+  "use_cases": [
+    "temperate waters",
+    "all-round lure work"
+  ],
+  "recommended_macro_style": "balanced_cycle",
+  "notes": "Boreal Rod is a balanced mid-tier profile."
+}
