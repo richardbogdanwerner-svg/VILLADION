@@ -13,7 +13,7 @@ use crate::pages::{self, FishingForm, NewActionForm, ProfileDraft};
 pub use crate::theme::{Palette, ThemeChoice};
 
 mod pages_studio;
-use pages_studio::{StudioPage, studio_pages};
+use pages_studio::{studio_pages, StudioPage};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Page {
@@ -468,7 +468,7 @@ fn top_bar(app: &mut VilladionApp, ctx: &Context) {
 }
 
 fn nav_bar(app: &mut VilladionApp, ctx: &Context) {
-            let colors = app.colors;
+    let colors = app.colors;
 
     egui::SidePanel::left("nav")
         .resizable(false)
@@ -568,7 +568,7 @@ fn message_bar(app: &mut VilladionApp, ctx: &Context) {
     if app.message.is_empty() {
         return;
     }
-            let colors = app.colors;
+    let colors = app.colors;
 
     let color = if app.message_is_error {
         colors.danger

@@ -1,0 +1,78 @@
+//! Statistics snapshot models for custom macros.
+
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct StatisticsSnapshot {
+    pub timestamp_unix_ms: u64,
+    pub macro_id: String,
+    pub macro_name: String,
+    pub session_id: String,
+    pub cycle: u64,
+    pub repeat_count: u64,
+    pub execution_duration_seconds: f64,
+    pub actions_executed: u64,
+    pub completed_actions: u64,
+    pub failed_actions: u64,
+    pub current_action: Option<String>,
+    pub avg_action_duration_ms: f64,
+    pub max_action_duration_ms: f64,
+    pub min_action_duration_ms: f64,
+    pub requested_delay_ms: Option<f64>,
+    pub actual_delay_ms: Option<f64>,
+    pub timing_deviation_ms: Option<f64>,
+    pub missed_deadlines: u64,
+    pub detection_fps: f64,
+    pub processing_latency_ms: f64,
+    pub detection_count: u64,
+    pub detection_success_rate: f64,
+    pub tracking_id: Option<u64>,
+    pub lost_target_events: u64,
+    pub reacquisition_events: u64,
+    pub frame_processing_duration_ms: f64,
+    pub stale_frame_count: u64,
+    pub memory_usage_bytes: Option<u64>,
+    pub cpu_usage_percent: Option<f64>,
+    pub worker_status: String,
+    pub queue_utilization: Option<f64>,
+    pub frame_queue_drops: u64,
+}
+
+impl StatisticsSnapshot {
+    pub fn empty(macro_id: &str, macro_name: &str, session_id: &str) -> Self {
+        Self {
+            timestamp_unix_ms: 0,
+            macro_id: macro_id.to_string(),
+            macro_name: macro_name.to_string(),
+            session_id: session_id.to_string(),
+            cycle: 0,
+            repeat_count: 0,
+            execution_duration_seconds: 0.0,
+            actions_executed: 0,
+            completed_actions: 0,
+            failed_actions: 0,
+            current_action: None,
+            avg_action_duration_ms: 0.0,
+            max_action_duration_ms: 0.0,
+            min_action_duration_ms: 0.0,
+            requested_delay_ms: None,
+            actual_delay_ms: None,
+            timing_deviation_ms: None,
+            missed_deadlines: 0,
+            detection_fps: 0.0,
+            processing_latency_ms: 0.0,
+            detection_count: 0,
+            detection_success_rate: 0.0,
+            tracking_id: None,
+            lost_target_events: 0,
+            reacquisition_events: 0,
+            frame_processing_duration_ms: 0.0,
+            stale_frame_count: 0,
+            memory_usage_bytes: None,
+            cpu_usage_percent: None,
+            worker_status: "idle".to_string(),
+            queue_utilization: None,
+            frame_queue_drops: 0,
+        }
+    }
+}
