@@ -1,4 +1,4 @@
-//! Application state, navigation, top bar and the six page entry points.
+//! Application state, navigation, top bar and the seven page entry points.
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -10,26 +10,38 @@ use macro_engine::{Macro, MacroRepository, MacroState};
 use villadion_configuration::AppSettings;
 
 use crate::pages::{self, FishingForm, NewActionForm, ProfileDraft};
-use crate::theme::{apply_theme, Palette, ThemeChoice};
+pub use crate::theme::{Palette, ThemeChoice};
+
+mod pages_studio;
+use pages_studio::{StudioPage, studio_pages};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Page {
+    #[doc = "main::dashboard"]
     Dashboard,
+    #[doc = "main::fishing_macro"]
     FishingMacro,
+    #[doc = "main::macro_editor"]
     MacroEditor,
+    #[doc = "main::image_recognition"]
     ImageRecognition,
+    #[doc = "main::statistics"]
     Statistics,
+    #[doc = "main::settings"]
     Settings,
+    #[doc = "main::custom_macro_studio"]
+    CustomMacroStudio,
 }
 
 impl Page {
-    pub const ALL: [Page; 6] = [
+    pub const ALL: [Page; 7] = [
         Page::Dashboard,
         Page::FishingMacro,
         Page::MacroEditor,
         Page::ImageRecognition,
         Page::Statistics,
         Page::Settings,
+        Page::CustomMacroStudio,
     ];
 
     pub fn label(&self) -> &'static str {
@@ -40,6 +52,7 @@ impl Page {
             Page::ImageRecognition => "Image Recognition",
             Page::Statistics => "Statistics",
             Page::Settings => "Settings",
+            Page::CustomMacroStudio => "CUSTOM MACRO STUDIO",
         }
     }
 
@@ -51,6 +64,7 @@ impl Page {
             Page::ImageRecognition => "Vision",
             Page::Statistics => "Stats",
             Page::Settings => "Config",
+            Page::CustomMacroStudio => "Studio",
         }
     }
 
@@ -60,6 +74,32 @@ impl Page {
             .copied()
             .find(|p| p.label() == label)
             .unwrap_or(Page::Dashboard)
+    }
+}
+
+impl StudioPage {
+    pub const ALL: [StudioPage; 8] = [
+        StudioPage::Library,
+        StudioPage::Editor,
+        StudioPage::ActionLibrary,
+        StudioPage::Variables,
+        StudioPage::Statistics,
+        StudioPage::ExecutionHistory,
+        StudioPage::Templates,
+        StudioPage::Validation,
+    ];
+
+    pub fn label(&self) -> &'static str {
+        match self {
+            StudioPage::Library => "Macro Library",
+            StudioPage::Editor => "Visual Editor",
+            StudioPage::ActionLibrary => "Action Library",
+            StudioPage::Variables => "Variables",
+            StudioPage::Statistics => "Statistics",
+            StudioPage::ExecutionHistory => "Execution History",
+            StudioPage::Templates => "Templates",
+            StudioPage::Validation => "Validation",
+        }
     }
 }
 
@@ -111,7 +151,6 @@ pub struct VilladionApp {
     pub status: ControllerStatus,
     pub colors: Palette,
     pub theme_applied: Option<ThemeChoice>,
-    pub last_refresh: Instant,
     pub message: String,
     pub message_is_error: bool,
 
@@ -162,6 +201,9 @@ pub struct VilladionApp {
     pub settings_draft: AppSettings,
     pub settings_message: String,
     pub log_export_path: String,
+
+    // Custom Macro Studio
+    pub studio_page: StudioPage,
 }
 
 impl VilladionApp {
@@ -169,7 +211,7 @@ impl VilladionApp {
         let settings = controller.settings();
         let status = controller.status();
         let theme = ThemeChoice::from_settings(&settings.theme, settings.ui.dark_theme);
-        let colors = apply_theme(&cc.egui_ctx, theme);
+        let colors = crate::theme::apply_theme(&cc.egui_ctx, theme);
         cc.egui_ctx.style_mut(|style| {
             style.spacing.item_spacing = egui::vec2(8.0, 6.0);
             style.spacing.button_padding = egui::vec2(10.0, 5.0);
@@ -180,7 +222,7 @@ impl VilladionApp {
             status,
             colors,
             theme_applied: Some(theme),
-            last_refresh: Instant::now() - Duration::from_secs(1),
+
             message: String::new(),
             message_is_error: false,
             log_query: LogQuery::default(),
@@ -218,6 +260,7 @@ impl VilladionApp {
             settings_draft: settings,
             settings_message: String::new(),
             log_export_path: String::new(),
+            studio_page: StudioPage::Library,
         };
         app.reload_macros();
         if app.run_macro_id.is_none() {
@@ -273,239 +316,7 @@ impl VilladionApp {
         }
     }
 
-    fn tick_periodic(&mut self, ctx: &Context) {
-        if self.last_refresh.elapsed() >= Duration::from_millis(120) {
-            self.last_refresh = Instant::now();
-            self.refresh();
-            // Keep the saved settings draft in sync when the file changes.
-            let saved = self.controller.settings();
-            let draft_json = serde_json::to_value(&self.settings_draft).ok();
-            let saved_json = serde_json::to_value(&saved).ok();
-            if draft_json != saved_json && self.settings_message.is_empty() {
-                self.settings_draft = saved.clone();
-                self.fishing = FishingForm::from_settings(&saved);
-            }
-            ctx.request_repaint_after(Duration::from_millis(120));
-        }
-    }
-
-    fn top_bar(&mut self, ctx: &Context) {
-        let colors = self.colors;
-        egui::TopBottomPanel::top("top_bar")
-            .frame(
-                egui::Frame::default()
-                    .fill(colors.panel)
-                    .inner_margin(egui::Margin::symmetric(14, 10))
-                    .stroke(Stroke::new(1.0_f32, colors.border)),
-            )
-            .show(ctx, |ui| {
-                ui.horizontal(|ui| {
-                    ui.label(
-                        RichText::new("VILLADION")
-                            .strong()
-                            .size(20.0)
-                            .color(colors.accent),
-                    );
-                    ui.label(RichText::new("REBORN").size(12.0).color(colors.muted));
-                    ui.separator();
-                    let state = self.status.engine.state;
-                    let state_color = match state {
-                        MacroState::Running => colors.success,
-                        MacroState::Pausing | MacroState::Paused => colors.warning,
-                        MacroState::Failed | MacroState::EmergencyStopped => colors.danger,
-                        MacroState::Starting | MacroState::Stopping => colors.accent,
-                        _ => colors.muted,
-                    };
-                    ui.label(
-                        RichText::new(format!("● {}", state.as_str()))
-                            .strong()
-                            .color(state_color),
-                    );
-                    if let Some(name) = &self.status.engine.macro_name {
-                        ui.label(RichText::new(name.clone()).color(colors.text));
-                    }
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        let emergency = egui::Button::new(
-                            RichText::new("EMERGENCY STOP")
-                                .strong()
-                                .color(Color32::WHITE),
-                        )
-                        .fill(colors.danger);
-                        if ui
-                            .add(emergency)
-                            .on_hover_text("Immediately stop the macro and release all held inputs")
-                            .clicked()
-                        {
-                            if self.controller.core().emergency_stop() {
-                                self.info("Emergency stop requested");
-                            } else {
-                                self.info("No macro is active");
-                            }
-                        }
-                        let can_stop = self.status.engine.state.is_active();
-                        if ui
-                            .add_enabled(can_stop, egui::Button::new("Stop"))
-                            .clicked()
-                            && self.controller.core().stop()
-                        {
-                            self.info("Stopping macro");
-                        }
-                        let pause_label = if matches!(
-                            self.status.engine.state,
-                            MacroState::Paused | MacroState::Pausing
-                        ) {
-                            "Resume"
-                        } else {
-                            "Pause"
-                        };
-                        let can_pause = matches!(
-                            self.status.engine.state,
-                            MacroState::Running | MacroState::Pausing | MacroState::Paused
-                        );
-                        if ui
-                            .add_enabled(can_pause, egui::Button::new(pause_label))
-                            .clicked()
-                        {
-                            let _ = self.controller.core().toggle_pause();
-                        }
-                    });
-                });
-                if !self.status.engine.state_reason.is_empty() {
-                    ui.label(
-                        RichText::new(self.status.engine.state_reason.clone())
-                            .size(11.0)
-                            .color(colors.muted),
-                    );
-                }
-            });
-    }
-
-    fn nav_bar(&mut self, ctx: &Context) {
-        let colors = self.colors;
-        egui::SidePanel::left("nav")
-            .resizable(false)
-            .exact_width(176.0)
-            .frame(
-                egui::Frame::default()
-                    .fill(colors.panel)
-                    .inner_margin(egui::Margin::same(10))
-                    .stroke(Stroke::new(1.0_f32, colors.border)),
-            )
-            .show(ctx, |ui| {
-                ui.add_space(4.0);
-                for page in Page::ALL {
-                    let selected = self.page == page;
-                    let text = if selected {
-                        RichText::new(format!("  {}   {}", page.tag(), page.label()))
-                            .strong()
-                            .color(colors.text)
-                    } else {
-                        RichText::new(format!("  {}   {}", page.tag(), page.label()))
-                            .color(colors.muted)
-                    };
-                    let button = egui::Button::new(text)
-                        .fill(if selected {
-                            colors.accent_soft
-                        } else {
-                            Color32::TRANSPARENT
-                        })
-                        .stroke(if selected {
-                            Stroke::new(1.0_f32, colors.accent)
-                        } else {
-                            Stroke::NONE
-                        })
-                        .min_size(egui::vec2(156.0, 34.0))
-                        .corner_radius(6);
-                    if ui.add(button).clicked() {
-                        self.page = page;
-                        self.settings_message.clear();
-                    }
-                }
-                ui.add_space(12.0);
-                ui.separator();
-                ui.label(RichText::new("QUICK STATUS").size(10.0).color(colors.muted));
-                let metrics = self.status.metrics.clone();
-                if let Some(m) = metrics {
-                    ui.label(
-                        RichText::new(format!("Capture: {:.1} fps", m.frame_acquisition_fps))
-                            .size(11.0)
-                            .color(colors.text),
-                    );
-                    ui.label(
-                        RichText::new(format!("Vision: {:.1} ms avg", m.avg_processing_time_ms))
-                            .size(11.0)
-                            .color(colors.text),
-                    );
-                    ui.label(
-                        RichText::new(format!(
-                            "Hit rate: {:.0}%",
-                            m.detection_success_rate * 100.0
-                        ))
-                        .size(11.0)
-                        .color(colors.text),
-                    );
-                    ui.label(
-                        RichText::new(format!("Runs: {}", m.total_runs))
-                            .size(11.0)
-                            .color(colors.text),
-                    );
-                }
-                ui.add_space(8.0);
-                ui.label(
-                    RichText::new(format!("Source: {}", self.status.source_name))
-                        .size(10.0)
-                        .color(colors.muted),
-                );
-                match self.status.source_resolution {
-                    Some((w, h)) => ui.label(
-                        RichText::new(format!("Resolution: {w}x{h}"))
-                            .size(10.0)
-                            .color(colors.muted),
-                    ),
-                    None => ui.label(
-                        RichText::new("Resolution: n/a")
-                            .size(10.0)
-                            .color(colors.muted),
-                    ),
-                };
-                ui.label(
-                    RichText::new(format!("Hotkeys: {}", self.status.hotkey_status))
-                        .size(10.0)
-                        .color(colors.muted),
-                );
-            });
-    }
-
-    fn message_bar(&mut self, ctx: &Context) {
-        if self.message.is_empty() {
-            return;
-        }
-        let colors = self.colors;
-        let color = if self.message_is_error {
-            colors.danger
-        } else {
-            colors.success
-        };
-        egui::TopBottomPanel::bottom("message_bar")
-            .frame(
-                egui::Frame::default()
-                    .fill(colors.panel)
-                    .inner_margin(egui::Margin::symmetric(12, 6)),
-            )
-            .show(ctx, |ui| {
-                ui.horizontal(|ui| {
-                    ui.label(RichText::new(self.message.clone()).color(color).size(12.0));
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.small_button("Dismiss").clicked() {
-                            self.message.clear();
-                        }
-                    });
-                });
-            });
-    }
-
     pub fn save_settings(&mut self) {
-        // Keep the stored last page in sync before saving.
         self.settings_draft.ui.last_page = self.page.label().to_string();
         match self.controller.update_settings(self.settings_draft.clone()) {
             Ok(saved) => {
@@ -524,16 +335,15 @@ impl VilladionApp {
 
 impl eframe::App for VilladionApp {
     fn update(&mut self, ctx: &Context, _frame: &mut eframe::Frame) {
-        self.tick_periodic(ctx);
         let settings = self.controller.settings();
         let wanted = ThemeChoice::from_settings(&settings.theme, settings.ui.dark_theme);
         if self.theme_applied != Some(wanted) {
-            self.colors = apply_theme(ctx, wanted);
+            self.colors = crate::theme::apply_theme(ctx, wanted);
             self.theme_applied = Some(wanted);
         }
-        self.top_bar(ctx);
-        self.nav_bar(ctx);
-        self.message_bar(ctx);
+        top_bar(self, ctx);
+        nav_bar(self, ctx);
+        message_bar(self, ctx);
 
         let colors = self.colors;
         egui::CentralPanel::default()
@@ -557,8 +367,229 @@ impl eframe::App for VilladionApp {
                             Page::ImageRecognition => pages::image_recognition(self, ui),
                             Page::Statistics => pages::statistics_page(self, ui),
                             Page::Settings => pages::settings_page(self, ui),
+                            Page::CustomMacroStudio => studio_pages(self, ui),
                         }
                     });
             });
     }
+}
+
+fn top_bar(app: &mut VilladionApp, ctx: &Context) {
+    let colors = app.colors;
+
+    egui::TopBottomPanel::top("top_bar")
+        .frame(
+            egui::Frame::default()
+                .fill(colors.panel)
+                .inner_margin(egui::Margin::symmetric(14, 10))
+                .stroke(Stroke::new(1.0_f32, colors.border)),
+        )
+        .show(ctx, |ui| {
+            let c = colors;
+            ui.horizontal(|ui| {
+                ui.label(
+                    RichText::new("VILLADION")
+                        .strong()
+                        .size(20.0)
+                        .color(c.accent),
+                );
+                ui.label(RichText::new("REBORN").size(12.0).color(c.muted));
+                ui.separator();
+                let state = app.status.engine.state;
+                let state_color = match state {
+                    MacroState::Running => c.success,
+                    MacroState::Pausing | MacroState::Paused => c.warning,
+                    MacroState::Failed | MacroState::EmergencyStopped => c.danger,
+                    MacroState::Starting | MacroState::Stopping => c.accent,
+                    _ => c.muted,
+                };
+                ui.label(
+                    RichText::new(format!("● {}", state.as_str()))
+                        .strong()
+                        .color(state_color),
+                );
+                if let Some(name) = &app.status.engine.macro_name {
+                    ui.label(RichText::new(name).color(c.text));
+                }
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    let emergency = egui::Button::new(
+                        RichText::new("EMERGENCY STOP")
+                            .strong()
+                            .color(Color32::WHITE),
+                    )
+                    .fill(c.danger);
+                    if ui
+                        .add(emergency)
+                        .on_hover_text("Immediately stop the macro and release all held inputs")
+                        .clicked()
+                    {
+                        if app.controller.core().emergency_stop() {
+                            app.info("Emergency stop requested");
+                        } else {
+                            app.info("No macro is active");
+                        }
+                    }
+                    let can_stop = app.status.engine.state.is_active();
+                    if ui
+                        .add_enabled(can_stop, egui::Button::new("Stop"))
+                        .clicked()
+                        && app.controller.core().stop()
+                    {
+                        app.info("Stopping macro");
+                    }
+                    let pause_label = if matches!(
+                        app.status.engine.state,
+                        MacroState::Paused | MacroState::Pausing
+                    ) {
+                        "Resume"
+                    } else {
+                        "Pause"
+                    };
+                    let can_pause = matches!(
+                        app.status.engine.state,
+                        MacroState::Running | MacroState::Pausing | MacroState::Paused
+                    );
+                    if ui
+                        .add_enabled(can_pause, egui::Button::new(pause_label))
+                        .clicked()
+                    {
+                        let _ = app.controller.core().toggle_pause();
+                    }
+                });
+            });
+            if !app.status.engine.state_reason.is_empty() {
+                ui.label(
+                    RichText::new(app.status.engine.state_reason.clone())
+                        .size(11.0)
+                        .color(c.muted),
+                );
+            }
+        });
+}
+
+fn nav_bar(app: &mut VilladionApp, ctx: &Context) {
+            let colors = app.colors;
+
+    egui::SidePanel::left("nav")
+        .resizable(false)
+        .exact_width(176.0)
+        .frame(
+            egui::Frame::default()
+                .fill(colors.panel)
+                .inner_margin(egui::Margin::same(10))
+                .stroke(Stroke::new(1.0_f32, colors.border)),
+        )
+        .show(ctx, |ui| {
+            let c = colors;
+            ui.add_space(4.0);
+            for page in Page::ALL {
+                let selected = app.page == page;
+                let text = if selected {
+                    RichText::new(format!("  {}   {}", page.tag(), page.label()))
+                        .strong()
+                        .color(c.text)
+                } else {
+                    RichText::new(format!("  {}   {}", page.tag(), page.label())).color(c.muted)
+                };
+                let button = egui::Button::new(text)
+                    .fill(if selected {
+                        c.accent_soft
+                    } else {
+                        Color32::TRANSPARENT
+                    })
+                    .stroke(if selected {
+                        Stroke::new(1.0_f32, c.accent)
+                    } else {
+                        Stroke::NONE
+                    })
+                    .min_size(egui::vec2(156.0, 34.0))
+                    .corner_radius(6);
+                if ui.add(button).clicked() {
+                    if matches!(page, Page::CustomMacroStudio) {
+                        app.studio_page = StudioPage::Library;
+                    }
+                    app.page = page;
+                    app.settings_message.clear();
+                }
+            }
+            ui.add_space(12.0);
+            ui.separator();
+            ui.label(RichText::new("QUICK STATUS").size(10.0).color(c.muted));
+            let metrics = app.status.metrics.clone();
+
+            if let Some(m) = metrics {
+                ui.label(
+                    RichText::new(format!("Capture: {:.1} fps", m.frame_acquisition_fps))
+                        .size(11.0)
+                        .color(c.text),
+                );
+                ui.label(
+                    RichText::new(format!("Vision: {:.1} ms avg", m.avg_processing_time_ms))
+                        .size(11.0)
+                        .color(c.text),
+                );
+                ui.label(
+                    RichText::new(format!(
+                        "Hit rate: {:.0}%",
+                        m.detection_success_rate * 100.0
+                    ))
+                    .size(11.0)
+                    .color(c.text),
+                );
+                ui.label(
+                    RichText::new(format!("Runs: {}", m.total_runs))
+                        .size(11.0)
+                        .color(c.text),
+                );
+            }
+            ui.add_space(8.0);
+            ui.label(
+                RichText::new(format!("Source: {}", app.status.source_name))
+                    .size(10.0)
+                    .color(c.muted),
+            );
+            match app.status.source_resolution {
+                Some((w, h)) => ui.label(
+                    RichText::new(format!("Resolution: {w}x{h}"))
+                        .size(10.0)
+                        .color(c.muted),
+                ),
+                None => ui.label(RichText::new("Resolution: n/a").size(10.0).color(c.muted)),
+            };
+            ui.label(
+                RichText::new(format!("Hotkeys: {}", app.status.hotkey_status))
+                    .size(10.0)
+                    .color(c.muted),
+            );
+        });
+}
+
+fn message_bar(app: &mut VilladionApp, ctx: &Context) {
+    if app.message.is_empty() {
+        return;
+    }
+            let colors = app.colors;
+
+    let color = if app.message_is_error {
+        colors.danger
+    } else {
+        colors.success
+    };
+    egui::TopBottomPanel::bottom("message_bar")
+        .frame(
+            egui::Frame::default()
+                .fill(colors.panel)
+                .inner_margin(egui::Margin::symmetric(12, 6)),
+        )
+        .show(ctx, |ui| {
+            let msg = app.message.clone();
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(msg).color(color).size(12.0));
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.small_button("Dismiss").clicked() {
+                        app.message.clear();
+                    }
+                });
+            });
+        });
 }

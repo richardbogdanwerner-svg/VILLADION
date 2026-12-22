@@ -2641,6 +2641,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "villadion-custom-macro"
+version = "3.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tracing",
+ "villadion-core",
+ "villadion-macro-engine",
+]
+
+[[package]]
 name = "villadion-desktop"
 version = "3.0.0"
 dependencies = [
