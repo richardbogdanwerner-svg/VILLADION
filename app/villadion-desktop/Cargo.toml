@@ -22,6 +22,7 @@ villadion-input-manager = { path = "../../crates/input-manager" }
 villadion-hotkey-manager = { path = "../../crates/hotkey-manager" }
 villadion-configuration = { path = "../../crates/configuration" }
 villadion-monitoring = { path = "../../crates/monitoring" }
+villadion-custom-macro = { path = "../../crates/custom-macro" }
 villadion-diagnostics = { path = "../../crates/diagnostics" }
 villadion-platform-windows = { path = "../../crates/platform-windows" }
 eframe = { version = "0.31", default-features = false, features = ["glow", "default_fonts", "x11", "wayland"] }

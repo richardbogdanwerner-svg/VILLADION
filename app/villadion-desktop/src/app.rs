@@ -4,6 +4,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use automation_controller::{AutomationController, ControllerStatus};
+use custom_macro as custom_macro_crate;
 use diagnostics::{LogEntry, LogQuery};
 use eframe::egui::{self, Color32, Context, RichText, Stroke};
 use macro_engine::{Macro, MacroRepository, MacroState};
@@ -145,6 +146,12 @@ impl MacroDraft {
     }
 }
 
+#[derive(Clone)]
+pub struct CustomRunState {
+    pub status: String,
+    pub report: Option<custom_macro_crate::ExecutionReport>,
+}
+
 pub struct VilladionApp {
     pub controller: Arc<AutomationController>,
     pub page: Page,
@@ -204,6 +211,12 @@ pub struct VilladionApp {
 
     // Custom Macro Studio
     pub studio_page: StudioPage,
+
+    // Custom Macro Studio
+    pub custom_macros: Vec<custom_macro_crate::CustomMacro>,
+    pub selected_custom_macro: Option<String>,
+    pub custom_run: Option<std::sync::Arc<std::sync::Mutex<CustomRunState>>>,
+    pub custom_history: Option<std::sync::Arc<custom_macro_crate::ExecutionHistory>>,
 }
 
 impl VilladionApp {
@@ -261,8 +274,18 @@ impl VilladionApp {
             settings_message: String::new(),
             log_export_path: String::new(),
             studio_page: StudioPage::Library,
+            custom_macros: Vec::new(),
+            selected_custom_macro: None,
+            custom_run: None,
+            custom_history: None,
         };
+        app.custom_history = Some(std::sync::Arc::new(
+            custom_macro_crate::ExecutionHistory::open(
+                app.controller.data_dir().join("custom-macro-history.json"),
+            ),
+        ));
         app.reload_macros();
+        app.reload_custom_macros();
         if app.run_macro_id.is_none() {
             app.run_macro_id = app.macros.first().map(|m| m.id.clone());
         }
@@ -299,6 +322,62 @@ impl VilladionApp {
                 self.draft = None;
             }
         }
+    }
+
+    pub fn reload_custom_macros(&mut self) {
+        let dir = self.controller.data_dir().join("custom-macros");
+        let mut macros = Vec::new();
+        if let Ok(entries) = std::fs::read_dir(&dir) {
+            for entry in entries.flatten() {
+                let path = entry.path();
+                if path.extension().and_then(|s| s.to_str()) == Some("json") {
+                    if let Ok(text) = std::fs::read_to_string(&path) {
+                        if let Ok(m) =
+                            serde_json::from_str::<custom_macro_crate::CustomMacro>(&text)
+                        {
+                            macros.push(m);
+                        }
+                    }
+                }
+            }
+        }
+        self.custom_macros = macros;
+        if let Some(selected) = &self.selected_custom_macro {
+            if !self
+                .custom_macros
+                .iter()
+                .any(|m| m.metadata.id == *selected)
+            {
+                self.selected_custom_macro = None;
+            }
+        }
+    }
+
+    pub fn save_custom_macro(
+        &mut self,
+        model: &custom_macro_crate::CustomMacro,
+    ) -> Result<(), String> {
+        let dir = self.controller.data_dir().join("custom-macros");
+        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        let path = dir.join(format!("{}.json", model.metadata.id));
+        let text = serde_json::to_string_pretty(model).map_err(|e| e.to_string())?;
+        std::fs::write(path, text).map_err(|e| e.to_string())?;
+        self.reload_custom_macros();
+        Ok(())
+    }
+
+    pub fn delete_custom_macro(&mut self, id: &str) -> Result<(), String> {
+        let path = self
+            .controller
+            .data_dir()
+            .join("custom-macros")
+            .join(format!("{}.json", id));
+        let _ = std::fs::remove_file(path);
+        if self.selected_custom_macro.as_deref() == Some(id) {
+            self.selected_custom_macro = None;
+        }
+        self.reload_custom_macros();
+        Ok(())
     }
 
     pub fn start_macro(&mut self, model: Macro) {

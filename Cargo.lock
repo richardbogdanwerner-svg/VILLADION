@@ -2646,6 +2646,7 @@ version = "3.0.0"
 dependencies = [
  "serde",
  "serde_json",
+ "villadion-core",
 ]
 
 [[package]]
@@ -2662,6 +2663,7 @@ dependencies = [
  "villadion-color-tracking",
  "villadion-configuration",
  "villadion-core",
+ "villadion-custom-macro",
  "villadion-detection-fusion",
  "villadion-diagnostics",
  "villadion-hotkey-manager",
