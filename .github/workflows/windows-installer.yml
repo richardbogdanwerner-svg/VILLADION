@@ -38,6 +38,9 @@ jobs:
           QT_QPA_PLATFORM: offscreen
         run: python -m pytest -q
 
+      - name: Generate missing brand assets
+        run: python tools/generate_brand_assets.py
+
       - name: Build VILLADION application with PyInstaller
         run: python -m PyInstaller --noconfirm --clean --distpath dist --workpath .build/pyinstaller villadion.spec
 
