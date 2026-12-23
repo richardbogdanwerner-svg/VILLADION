@@ -265,4 +265,61 @@ class Macro:
             "updated_at": self.updated_at,
         }
 
-    def a
+    def copy(self) -> "Macro":
+        """Return a deep copy with a new ID."""
+        data = self.to_dict()
+        data["id"] = new_macro_id()
+        data["created_at"] = utc_now_iso()
+        data["updated_at"] = data["created_at"]
+        return Macro.from_dict(data)
+
+    @property
+    def is_unlimited(self) -> bool:
+        return self.repeat_count == 0
+
+
+def _seconds_text(low: float, high: float) -> str:
+    if abs(high - low) < 0.0005:
+        return f"{low:.2f} s"
+    return f"{low:.2f}–{high:.2f} s"
+
+
+def action_label(action: dict[str, Any]) -> tuple[str, str]:
+    """Return a (title, detail) pair for lists, logs and summaries."""
+    action_type = action.get("type", "")
+    params = action.get("params", {}) or {}
+    if action_type == "key":
+        key = params.get("key", "?")
+        if params.get("mode") == "hold":
+            low = float(params.get("duration_min", 0.5))
+            high = float(params.get("duration_max", low))
+            return "Hold key", f"[{key}] for {_seconds_text(low, high)}"
+        return "Tap key", f"[{key}]"
+    if action_type == "wait":
+        low = float(params.get("min_seconds", 0.0))
+        high = float(params.get("max_seconds", low))
+        return "Wait", _seconds_text(low, high)
+    if action_type == "mouse_click":
+        button = params.get("button", "left")
+        clicks = int(params.get("clicks", 1))
+        return "Mouse click", f"{button} button ×{clicks} at cursor"
+    if action_type == "repeat":
+        return "Repeat next action", f"×{int(params.get('count', 2))}"
+    if action_type == "image_condition":
+        template = params.get("template", "?")
+        threshold = float(params.get("threshold", 0.82)) * 100
+        timeout = float(params.get("timeout_seconds", 5.0))
+        found = "click match" if params.get("on_found") == "click" else "continue"
+        missing = "skip next action" if params.get("on_not_found") == "skip_next" else "stop macro"
+        return (
+            f"Image condition · {template}",
+            f"≥ {threshold:.0f}% within {timeout:g} s → {found}; if missing → {missing}",
+        )
+    if action_type == "stop":
+        return "Stop macro", "Ends the run cleanly"
+    return str(action_type), ""
+
+
+def format_action_line(index: int, action: dict[str, Any]) -> str:
+    title, detail = action_label(action)
+    return f"{index + 1:02d}  {title}  —  {detail}" if detail else f"{index + 1:02d}  {title}"
