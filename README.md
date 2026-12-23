@@ -111,7 +111,7 @@ VILLADION keeps the interface, automation logic, image handling and configuratio
 ├── docs/
 │   ├── BUILD_AND_TEST_REPORT.md  Build and test report with verified and unverified items
 │   └── screenshots/            Images used in this README
-└── RELEASE_NOTES.md            Release notes for VILLADION 3.0.0
+└── RELEASE_NOTES.md            Historical release notes for VILLADION 1.0.0
 ```
 
 ### How a run flows
