@@ -139,7 +139,7 @@ def _render_wizard_image(width: int, height: int, *, large: bool, scale: int = 2
         _draw_centered(painter, "AUTOMATION SUITE", height * 0.645, QColor(theme["muted"]), _font(BRAND_FONT_STACK, 7, QFont.Weight.DemiBold, 1.7), width)
 
         # Footer version text.
-        _draw_centered(painter, "v1.0.0  ·  LOCAL ONLY", height * 0.94, QColor(131, 151, 176, 190), _font(BRAND_FONT_STACK, 7, QFont.Weight.Medium, 0.9), width)
+        _draw_centered(painter, "v3.0.0  ·  LOCAL ONLY", height * 0.94, QColor(131, 151, 176, 190), _font(BRAND_FONT_STACK, 7, QFont.Weight.Medium, 0.9), width)
     else:
         # Small header tile with soft glow.
         glow = QRadialGradient(QPointF(width / 2.0, height / 2.0), width * 0.7)
