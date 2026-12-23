@@ -1,4 +1,7 @@
-# VILLADION 1.0.0 — Build and Test Report
+# Historical Build and Test Report — VILLADION 1.0.0
+
+> **Historical record:** This report documents the 1.0.0 build only. It is not evidence that VILLADION 3.0.0 has been built or tested.
+
 
 **Report date:** December 21, 2026  
 **Build target:** Windows 10 / Windows 11, 64-bit  
