@@ -9,7 +9,7 @@
 ; Installs from: ..\dist\VILLADION\*  (VILLADION.exe, _internal\, assets\)
 
 #define MyAppName "VILLADION"
-#define MyAppVersion "1.0.0"
+#define MyAppVersion "3.0.0"
 #define MyAppPublisher "VILLADION"
 #define MyAppExeName "VILLADION.exe"
 #define MyAppId "{{8F3C2D71-6A4B-4E9D-BC25-7E1A9D4F6C38}"
@@ -54,10 +54,10 @@ VersionInfoDescription=VILLADION Setup
 VersionInfoCopyright=Copyright (C) 2026 {#MyAppPublisher}
 VersionInfoOriginalFileName=VILLADION_Setup_x64.exe
 VersionInfoProductName={#MyAppName}
-VersionInfoProductVersion=1.0.0.0
+VersionInfoProductVersion=3.0.0.0
 VersionInfoProductTextVersion={#MyAppVersion}
 VersionInfoTextVersion={#MyAppVersion}
-VersionInfoVersion=1.0.0.0
+VersionInfoVersion=3.0.0.0
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
