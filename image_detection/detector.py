@@ -1,3 +1,220 @@
-IiIiVGVtcGxhdGUgbWF0Y2hpbmcgd2l0aCBPcGVuQ1YgYW5kIFB5QXV0b0dVSSBzY3JlZW4gY2FwdHVyZS4iIiIKCmZyb20gX19mdXR1cmVfXyBpbXBvcnQgYW5ub3RhdGlvbnMKCmltcG9ydCBsb2dnaW5nCmltcG9ydCBtYXRoCmltcG9ydCByZQppbXBvcnQgc2h1dGlsCmZyb20gZGF0YWNsYXNzZXMgaW1wb3J0IGRhdGFjbGFzcwpmcm9tIHBhdGhsaWIgaW1wb3J0IFBhdGgKZnJvbSB0eXBpbmcgaW1wb3J0IEFueSwgQ2FsbGFibGUKCmxvZyA9IGxvZ2dpbmcuZ2V0TG9nZ2VyKCJ2aWxsYWRpb24uZGV0ZWN0b3IiKQoKU1VQUE9SVEVEX1RFTVBMQVRFX1NVRkZJWEVTID0gKCIucG5nIiwgIi5qcGciLCAiLmpwZWciLCAiLmJtcCIsICIud2VicCIpCl9NQVhfVEVNUExBVEVfQllURVMgPSAyMCAqIDEwMjQgKiAxMDI0CgoKY2xhc3MgSW1hZ2VEZXRlY3Rpb25FcnJvcihSdW50aW1lRXJyb3IpOgogICAgIiIiU2NyZWVuIGNhcHR1cmUsIHRlbXBsYXRlIGxvYWRpbmcgb3IgbWF0Y2hpbmcgZmFpbGVkLiIiIgoKCkBkYXRhY2xhc3MoZnJvemVuPVRydWUpCmNsYXNzIE1hdGNoOgogICAgIiIiUmVzdWx0IG9mIG9uZSB0ZW1wbGF0ZSBtYXRjaC4gQ29vcmRpbmF0ZXMgYXJlIHNjcmVlbiBwaXhlbHMuIiIiCgogICAgZm91bmQ6IGJvb2wKICAgIGNvbmZpZGVuY2U6IGZsb2F0CiAgICB4OiBpbnQgPSAwCiAgICB5OiBpbnQgPSAwCiAgICB3aWR0aDogaW50ID0gMAogICAgaGVpZ2h0OiBpbnQgPSAwCiAgICB0ZW1wbGF0ZTogc3RyID0gIiIKCiAgICBAcHJvcGVydHkKICAgIGRlZiBjZW50ZXIoc2VsZikgLT4gdHVwbGVbaW50LCBpbnRdOgogICAgICAgIHJldHVybiAoc2VsZi54ICsgc2VsZi53aWR0aCAvLyAyLCBzZWxmLnkgKyBzZWxmLmhlaWdodCAvLyAyKQoKICAgIEBwcm9wZXJ0eQogICAgZGVmIHNjb3JlX3BlcmNlbnQoc2VsZikgLT4gaW50OgogICAgICAgIHJldHVybiBpbnQocm91bmQoc2VsZi5jb25maWRlbmNlICogMTAwKSkKCgpkZWYgc2FmZV90ZW1wbGF0ZV9uYW1lKG5hbWU6IHN0cikgLT4gc3RyOgogICAgIiIiUmVkdWNlIGEgZmlsZSBuYW1lIHRvIGEgc2FmZSB0ZW1wbGF0ZSBmaWxlIG5hbWUuIiIiCiAgICBiYXNlID0gUGF0aChzdHIobmFtZSkucmVwbGFjZSgiXFwiLCAiLyIpKS5uYW1lLnN0cmlwKCkKICAgIGJhc2UgPSByZS5zdWIocidbPD46Ii9cXHw/Klx4MDAtXHgxZl0nLCAiXyIsIGJhc2UpLnN0cmlwKCIgLiIpCiAgICBpZiBub3QgYmFzZToKICAgICAgICBiYXNlID0gInRlbXBsYXRlLnBuZyIKICAgIHN0ZW0sIHN1ZmZpeCA9IFBhdGgoYmFzZSkuc3RlbSwgUGF0aChiYXNlKS5zdWZmaXgubG93ZXIoKQogICAgaWYgc3VmZml4IG5vdCBpbiBTVVBQT1JURURfVEVNUExBVEVfU1VGRklYRVM6CiAgICAgICAgc3VmZml4ID0gIi5wbmciCiAgICBzdGVtID0gc3RlbVs6ODBdIG9yICJ0ZW1wbGF0ZSIKICAgIHJldHVybiBmIntzdGVtfXtzdWZmaXh9IgoKCmNsYXNzIEltYWdlRGV0ZWN0b3I6CiAgICAiIiJGaW5kIHRlbXBsYXRlIGltYWdlcyBpbnNpZGUgdGhlIGN1cnJlbnQgc2NyZWVuIHdpdGggT3BlbkNWLgoKICAgIE9ubHkgdGhlIGN1cnJlbnQgc2NyZWVuIGlzIHNlYXJjaGVkIChubyBoYXJkY29kZWQgY29vcmRpbmF0ZXMpLiBUZW1wbGF0ZXMKICAgIGFyZSBjYWNoZWQgaW4gZ3JheXNjYWxlIHNvIHJlcGVhdGVkIGRldGVjdGlvbiBzdGF5cyBjaGVhcC4KICAgICIiIgoKICAgIGRlZiBfX2luaXRfXygKICAgICAgICBzZWxmLAogICAgICAgIHRlbXBsYXRlc19kaXI6IHN0ciB8IFBhdGgsCiAgICAgICAgc2NyZWVuc2hvdF9mdW5jOiBDYWxsYWJsZVtbXSwgQW55XSB8IE5vbmUgPSBOb25lLAogICAgKSAtPiBOb25lOgogICAgICAgIHNlbGYudGVtcGxhdGVzX2RpciA9IFBhdGgodGVtcGxhdGVzX2RpcikKICAgICAgICBzZWxmLnRlbXBsYXRlc19kaXIubWtkaXIocGFyZW50cz1UcnVlLCBleGlzdF9vaz1UcnVlKQogICAgICAgIHNlbGYuX3NjcmVlbnNob3RfZnVuYyA9IHNjcmVlbnNob3RfZnVuYwogICAgICAgIHNlbGYuX3RlbXBsYXRlX2NhY2hlOiBkaWN0W3N0ciwgdHVwbGVbZmxvYXQsIEFueV1dID0ge30KCiAgICAjIC0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLSB0ZW1wbGF0ZXMKICAgIGRlZiBsaXN0X3RlbXBsYXRlcyhzZWxmKSAtPiBsaXN0W3N0cl06CiAgICAgICAgbmFtZXMgPSBbCiAgICAgICAgICAgIHBhdGgubmFtZQogICAgICAgICAgICBmb3IgcGF0aCBpbiBzZWxmLnRlbXBsYXRlc19kaXIuaXRlcmRpcigpCiAgICAgICAgICAgIGlmIHBhdGguaXNfZmlsZSgpIGFuZCBwYXRoLnN1ZmZpeC5sb3dlcigpIGluIFNVUFBPUlRFRF9URU1QTEFURV9TVUZGSVhFUyBhbmQgbm90IHBhdGgubmFtZS5zdGFydHN3aXRoKCIuIikKICAgICAgICBdCiAgICAgICAgcmV0dXJuIHNvcnRlZChuYW1lcywga2V5PXN0ci5jYXNlZm9sZCkKCiAgICBkZWYgcmVzb2x2ZV90ZW1wbGF0ZShzZWxmLCBuYW1lOiBzdHIpIC0+IFBhdGg6CiAgICAgICAgY2xlYW4gPSBzdHIobmFtZSBvciAiIikuc3RyaXAoKQogICAgICAgIGlmICgKICAgICAgICAgICAgbm90IGNsZWFuCiAgICAgICAgICAgIG9yIFBhdGgoY2xlYW4pLm5hbWUgIT0gY2xlYW4KICAgICAgICAgICAgb3IgIi8iIGluIGNsZWFuCiAgICAgICAgICAgIG9yICJcXCIgaW4gY2xlYW4KICAgICAgICAgICAgb3IgIi4uIiBpbiBjbGVhbgogICAgICAgICAgICBvciAiOiIgaW4gY2xlYW4KICAgICAgICApOgogICAgICAgICAgICByYWlzZSBJbWFnZURldGVjdGlvbkVycm9yKCJUZW1wbGF0ZSBuYW1lcyBtdXN0IGJlIHBsYWluIGZpbGUgbmFtZXMgZnJvbSB0aGUgdGVtcGxhdGUgbGlicmFyeS4iKQogICAgICAgIHBhdGggPSBzZWxmLnRlbXBsYXRlc19kaXIgLyBjbGVhbgogICAgICAgIGlmIG5vdCBwYXRoLmlzX2ZpbGUoKSBvciBwYXRoLnN1ZmZpeC5sb3dlcigpIG5vdCBpbiBTVVBQT1JURURfVEVNUExBVEVfU1VGRklYRVM6CiAgICAgICAgICAgIHJhaXNlIEltYWdlRGV0ZWN0aW9uRXJyb3IoCiAgICAgICAgICAgICAgICBmIlRlbXBsYXRlIGltYWdlICd7Y2xlYW59JyB3YXMgbm90IGZvdW5kIGluIHRoZSB0ZW1wbGF0ZSBsaWJyYXJ5LiAiCiAgICAgICAgICAgICAgICAiQWRkIGl0IG9uIHRoZSBJbWFnZSBSZWNvZ25pdGlvbiBwYWdlLiIKICAgICAgICAgICAgKQogICAgICAgIHJldHVybiBwYXRoCgogICAgZGVmIGltcG9ydF90ZW1wbGF0ZShzZWxmLCBzb3VyY2U6IHN0ciB8IFBhdGgsIG5hbWU6IHN0ciB8IE5vbmUgPSBOb25lLCAqLCBvdmVyd3JpdGU6IGJvb2wgPSBGYWxzZSkgLT4gc3RyOgogICAgICAgICIiIkNvcHkgYW4gaW1hZ2UgaW50byB0aGUgdGVtcGxhdGUgbGlicmFyeSBhZnRlciBjaGVja2luZyBpdCBkZWNvZGVzLiIiIgogICAgICAgIHNyYyA9IFBhdGgoc291cmNlKQogICAgICAgIGlmIG5vdCBzcmMuaXNfZmlsZSgpOgogICAgICAgICAgICByYWlzZSBJbWFnZURldGVjdGlvbkVycm9yKGYiSW1hZ2UgZmlsZSBub3QgZm91bmQ6IHtzcmN9IikKICAgICAgICBpZiBzcmMuc3RhdCgpLnN0X3NpemUgPiBfTUFYX1RFTVBMQVRFX0JZVEVTOgogICAgICAgICAgICByYWlzZSBJbWFnZURldGVjdGlvbkVycm9yKCJUZW1wbGF0ZSBpbWFnZXMgbXVzdCBiZSAyMCBNQiBvciBzbWFsbGVyLiIpCiAgICAgICAgd2FudGVkID0gc2FmZV90ZW1wbGF0ZV9uYW1lKG5hbWUgb3Igc3JjLm5hbWUpCiAgICAgICAgaWYgbm90IG92ZXJ3cml0ZSBhbmQgKHNlbGYudGVtcGxhdGVzX2RpciAvIHdhbnRlZCkuZXhpc3RzKCk6CiAgICAgICAgICAgIHJhaXNlIEZpbGVFeGlzdHNFcnJvcihmIkEgdGVtcGxhdGUgbmFtZWQgJ3t3YW50ZWR9JyBhbHJlYWR5IGV4aXN0cy4iKQogICAgICAgIHRyeToKICAgICAgICAgICAgY3YyLCBucCA9IHNlbGYuX2N2KCkKICAgICAgICAgICAgZGF0YSA9IG5wLmZyb21maWxlKHN0cihzcmMpLCBkdHlwZT1ucC51aW50OCkKICAgICAgICAgICAgaW1hZ2UgPSBjdjIuaW1kZWNvZGUoZGF0YSwgY3YyLklNUkVBRF9HUkFZU0NBTEUpCiAgICAgICAgICAgIGlmIGltYWdlIGlzIE5vbmUgb3IgaW1hZ2Uuc2l6ZSA9PSAwOgogICAgICAgICAgICAgICAgcmFpc2UgSW1hZ2VEZXRlY3Rpb25FcnJvcigiVGhlIGZpbGUgY291bGQgbm90IGJlIGRlY29kZWQgYXMgYW4gaW1hZ2UuIikKICAgICAgICBleGNlcHQgSW1hZ2VEZXRlY3Rpb25FcnJvcjoKICAgICAgICAgICAgcmFpc2UKICAgICAgICBleGNlcHQgRXhjZXB0aW9uIGFzIGV4YzoKICAgICAgICAgICAgcmFpc2UgSW1hZ2VEZXRlY3Rpb25FcnJvcihmIk9wZW5DViBjb3VsZCBub3QgcmVhZCB0aGUgaW1hZ2U6IHtleGN9IikgZnJvbSBOb25lCiAgICAgICAgdGFyZ2V0ID0gc2VsZi50ZW1wbGF0ZXNfZGlyIC8gd2FudGVkCiAgICAgICAgc2h1dGlsLmNvcHkyKHNyYywgdGFyZ2V0KQogICAgICAgIHNlbGYuX3RlbXBsYXRlX2NhY2hlLnBvcCh3YW50ZWQsIE5vbmUpCiAgICAgICAgbG9nLmluZm8oIlRlbXBsYXRlIGltcG9ydGVkOiAlcyIsIHdhbnRlZCkKICAgICAgICByZXR1cm4gd2FudGVkCgogICAgZGVmIHJlbW92ZV90ZW1wbGF0ZShzZWxmLCBuYW1lOiBzdHIpIC0+IE5vbmU6CiAgICAgICAgcGF0aCA9IHNlbGYucmVzb2x2ZV90ZW1wbGF0ZShuYW1lKQogICAgICAgIHBhdGgudW5saW5rKCkKICAgICAgICBzZWxmLl90ZW1wbGF0ZV9jYWNoZS5wb3AobmFtZSwgTm9uZSkKICAgICAgICBsb2cuaW5mbygiVGVtcGxhdGUgcmVtb3ZlZDogJXMiLCBuYW1lKQoKICAgIGRlZiB0ZW1wbGF0ZV9zaXplKHNlbGYsIG5hbWU6IHN0cikgLT4gdHVwbGVbaW50LCBpbnRdIHwgTm9uZToKICAgICAgICAiIiJSZXR1cm4gKHdpZHRoLCBoZWlnaHQpIG9mIGEgdGVtcGxh
-[1 lines (1995 chars) cut. The tool already ran. To read them: read_tool_output {"id":"mPmsMpIa6qA","field":"stdout","offset":6476}]
-pbnQ4KSkKICAgICAgICBleGNlcHQgRXhjZXB0aW9uIGFzIGV4YzoKICAgICAgICAgICAgcmFpc2UgSW1hZ2VEZXRlY3Rpb25FcnJvcigKICAgICAgICAgICAgICAgICJTY3JlZW4gY2FwdHVyZSBpcyBub3QgYXZhaWxhYmxlLiBSdW4gVklMTEFESU9OIGluIGEgbm9ybWFsIGRlc2t0b3Agc2Vzc2lvbiAiCiAgICAgICAgICAgICAgICBmIihjYXB0dXJlIGVycm9yOiB7ZXhjfSkuIgogICAgICAgICAgICApIGZyb20gTm9uZQoKICAgIGRlZiBfbG9hZF90ZW1wbGF0ZV9ncmF5KHNlbGYsIG5hbWU6IHN0cikgLT4gQW55OgogICAgICAgIGN2MiwgbnAgPSBzZWxmLl9jdigpCiAgICAgICAgcGF0aCA9IHNlbGYucmVzb2x2ZV90ZW1wbGF0ZShuYW1lKQogICAgICAgIHRyeToKICAgICAgICAgICAgbXRpbWUgPSBwYXRoLnN0YXQoKS5zdF9tdGltZQogICAgICAgICAgICBjYWNoZWQgPSBzZWxmLl90ZW1wbGF0ZV9jYWNoZS5nZXQobmFtZSkKICAgICAgICAgICAgaWYgY2FjaGVkIGlzIG5vdCBOb25lIGFuZCBjYWNoZWRbMF0gPT0gbXRpbWU6CiAgICAgICAgICAgICAgICByZXR1cm4gY2FjaGVkWzFdCiAgICAgICAgICAgIGltYWdlID0gY3YyLmltZGVjb2RlKG5wLmZyb21maWxlKHN0cihwYXRoKSwgZHR5cGU9bnAudWludDgpLCBjdjIuSU1SRUFEX0dSQVlTQ0FMRSkKICAgICAgICAgICAgaWYgaW1hZ2UgaXMgTm9uZSBvciBpbWFnZS5zaXplID09IDA6CiAgICAgICAgICAgICAgICByYWlzZSBJbWFnZURldGVjdGlvbkVycm9yKGYiVGVtcGxhdGUgJ3tuYW1lfScgaXMgbm90IGEgcmVhZGFibGUgaW1hZ2UuIikKICAgICAgICAgICAgc2VsZi5fdGVtcGxhdGVfY2FjaGVbbmFtZV0gPSAobXRpbWUsIGltYWdlKQogICAgICAgICAgICByZXR1cm4gaW1hZ2UKICAgICAgICBleGNlcHQgSW1hZ2VEZXRlY3Rpb25FcnJvcjoKICAgICAgICAgICAgcmFpc2UKICAgICAgICBleGNlcHQgRXhjZXB0aW9uIGFzIGV4YzoKICAgICAgICAgICAgcmFpc2UgSW1hZ2VEZXRlY3Rpb25FcnJvcihmIkNvdWxkIG5vdCBsb2FkIHRlbXBsYXRlICd7bmFtZX0nOiB7ZXhjfSIpIGZyb20gTm9uZQoKICAgIGRlZiBmaW5kKHNlbGYsIHRlbXBsYXRlX25hbWU6IHN0ciwgdGhyZXNob2xkOiBmbG9hdCwgKiwgc2NyZWVuX3JnYjogQW55IHwgTm9uZSA9IE5vbmUpIC0+IE1hdGNoOgogICAgICAgICIiIkZpbmQgYGB0ZW1wbGF0ZV9uYW1lYGAgaW4gYSBmcmVzaCBzY3JlZW5zaG90IG9yIGluIGBgc2NyZWVuX3JnYmBgLiIiIgogICAgICAgIGN2MiwgXyA9IHNlbGYuX2N2KCkKICAgICAgICB0ZW1wbGF0ZSA9IHNlbGYuX2xvYWRfdGVtcGxhdGVfZ3JheSh0ZW1wbGF0ZV9uYW1lKQogICAgICAgIHRocmVzaG9sZCA9IG1pbigwLjk5OSwgbWF4KDAuMCwgZmxvYXQodGhyZXNob2xkKSkpCiAgICAgICAgdHJ5OgogICAgICAgICAgICBpZiBzY3JlZW5fcmdiIGlzIE5vbmU6CiAgICAgICAgICAgICAgICBzY3JlZW5fcmdiID0gc2VsZi5jYXB0dXJlX3NjcmVlbl9yZ2IoKQogICAgICAgICAgICBzY3JlZW5fZ3JheSA9IGN2Mi5jdnRDb2xvcihzY3JlZW5fcmdiLCBjdjIuQ09MT1JfUkdCMkdSQVkpCiAgICAgICAgICAgIHRoLCB0dyA9IHRlbXBsYXRlLnNoYXBlWzoyXQogICAgICAgICAgICBzaCwgc3cgPSBzY3JlZW5fZ3JheS5zaGFwZVs6Ml0KICAgICAgICAgICAgaWYgdGggPiBzaCBvciB0dyA+IHN3IG9yIHRoID09IDAgb3IgdHcgPT0gMDoKICAgICAgICAgICAgICAgIHJldHVybiBNYXRjaChGYWxzZSwgMC4wLCAwLCAwLCB0dywgdGgsIHRlbXBsYXRlX25hbWUpCiAgICAgICAgICAgIHJlc3VsdCA9IGN2Mi5tYXRjaFRlbXBsYXRlKHNjcmVlbl9ncmF5LCB0ZW1wbGF0ZSwgY3YyLlRNX0NDT0VGRl9OT1JNRUQpCiAgICAgICAgICAgIF8sIG1heF92YWx1ZSwgXywgbWF4X2xvY2F0aW9uID0gY3YyLm1pbk1heExvYyhyZXN1bHQpCiAgICAgICAgICAgIGNvbmZpZGVuY2UgPSAwLjAgaWYgbm90IG1hdGguaXNmaW5pdGUobWF4X3ZhbHVlKSBlbHNlIG1heCgwLjAsIG1pbigxLjAsIGZsb2F0KG1heF92YWx1ZSkpKQogICAgICAgICAgICBpZiBjb25maWRlbmNlIDwgdGhyZXNob2xkOgogICAgICAgICAgICAgICAgcmV0dXJuIE1hdGNoKEZhbHNlLCBjb25maWRlbmNlLCAwLCAwLCB0dywgdGgsIHRlbXBsYXRlX25hbWUpCiAgICAgICAgICAgIHJldHVybiBNYXRjaChUcnVlLCBjb25maWRlbmNlLCBpbnQobWF4X2xvY2F0aW9uWzBdKSwgaW50KG1heF9sb2NhdGlvblsxXSksIGludCh0dyksIGludCh0aCksIHRlbXBsYXRlX25hbWUpCiAgICAgICAgZXhjZXB0IEltYWdlRGV0ZWN0aW9uRXJyb3I6CiAgICAgICAgICAgIHJhaXNlCiAgICAgICAgZXhjZXB0IEV4Y2VwdGlvbiBhcyBleGM6CiAgICAgICAgICAgIHJhaXNlIEltYWdlRGV0ZWN0aW9uRXJyb3IoZiJJbWFnZSBtYXRjaGluZyBmYWlsZWQ6IHtleGN9IikgZnJvbSBOb25lCg==
+"""Template matching with OpenCV and PyAutoGUI screen capture."""
+
+from __future__ import annotations
+
+import logging
+import math
+import re
+import shutil
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Callable
+
+log = logging.getLogger("villadion.detector")
+
+SUPPORTED_TEMPLATE_SUFFIXES = (".png", ".jpg", ".jpeg", ".bmp", ".webp")
+_MAX_TEMPLATE_BYTES = 20 * 1024 * 1024
+
+
+class ImageDetectionError(RuntimeError):
+    """Screen capture, template loading or matching failed."""
+
+
+@dataclass(frozen=True)
+class Match:
+    """Result of one template match. Coordinates are screen pixels."""
+
+    found: bool
+    confidence: float
+    x: int = 0
+    y: int = 0
+    width: int = 0
+    height: int = 0
+    template: str = ""
+
+    @property
+    def center(self) -> tuple[int, int]:
+        return (self.x + self.width // 2, self.y + self.height // 2)
+
+    @property
+    def score_percent(self) -> int:
+        return int(round(self.confidence * 100))
+
+
+def safe_template_name(name: str) -> str:
+    """Reduce a file name to a safe template file name."""
+    base = Path(str(name).replace("\\", "/")).name.strip()
+    base = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", base).strip(" .")
+    if not base:
+        base = "template.png"
+    stem, suffix = Path(base).stem, Path(base).suffix.lower()
+    if suffix not in SUPPORTED_TEMPLATE_SUFFIXES:
+        suffix = ".png"
+    stem = stem[:80] or "template"
+    return f"{stem}{suffix}"
+
+
+class ImageDetector:
+    """Find template images inside the current screen with OpenCV.
+
+    Only the current screen is searched (no hardcoded coordinates). Templates
+    are cached in grayscale so repeated detection stays cheap.
+    """
+
+    def __init__(
+        self,
+        templates_dir: str | Path,
+        screenshot_func: Callable[[], Any] | None = None,
+    ) -> None:
+        self.templates_dir = Path(templates_dir)
+        self.templates_dir.mkdir(parents=True, exist_ok=True)
+        self._screenshot_func = screenshot_func
+        self._template_cache: dict[str, tuple[float, Any]] = {}
+
+    # ------------------------------------------------------------------ templates
+    def list_templates(self) -> list[str]:
+        names = [
+            path.name
+            for path in self.templates_dir.iterdir()
+            if path.is_file() and path.suffix.lower() in SUPPORTED_TEMPLATE_SUFFIXES and not path.name.startswith(".")
+        ]
+        return sorted(names, key=str.casefold)
+
+    def resolve_template(self, name: str) -> Path:
+        clean = str(name or "").strip()
+        if (
+            not clean
+            or Path(clean).name != clean
+            or "/" in clean
+            or "\\" in clean
+            or ".." in clean
+            or ":" in clean
+        ):
+            raise ImageDetectionError("Template names must be plain file names from the template library.")
+        path = self.templates_dir / clean
+        if not path.is_file() or path.suffix.lower() not in SUPPORTED_TEMPLATE_SUFFIXES:
+            raise ImageDetectionError(
+                f"Template image '{clean}' was not found in the template library. "
+                "Add it on the Image Recognition page."
+            )
+        return path
+
+    def import_template(self, source: str | Path, name: str | None = None, *, overwrite: bool = False) -> str:
+        """Copy an image into the template library after checking it decodes."""
+        src = Path(source)
+        if not src.is_file():
+            raise ImageDetectionError(f"Image file not found: {src}")
+        if src.stat().st_size > _MAX_TEMPLATE_BYTES:
+            raise ImageDetectionError("Template images must be 20 MB or smaller.")
+        wanted = safe_template_name(name or src.name)
+        if not overwrite and (self.templates_dir / wanted).exists():
+            raise FileExistsError(f"A template named '{wanted}' already exists.")
+        try:
+            cv2, np = self._cv()
+            data = np.fromfile(str(src), dtype=np.uint8)
+            image = cv2.imdecode(data, cv2.IMREAD_GRAYSCALE)
+            if image is None or image.size == 0:
+                raise ImageDetectionError("The file could not be decoded as an image.")
+        except ImageDetectionError:
+            raise
+        except Exception as exc:
+            raise ImageDetectionError(f"OpenCV could not read the image: {exc}") from None
+        target = self.templates_dir / wanted
+        shutil.copy2(src, target)
+        self._template_cache.pop(wanted, None)
+        log.info("Template imported: %s", wanted)
+        return wanted
+
+    def remove_template(self, name: str) -> None:
+        path = self.resolve_template(name)
+        path.unlink()
+        self._template_cache.pop(name, None)
+        log.info("Template removed: %s", name)
+
+    def template_size(self, name: str) -> tuple[int, int] | None:
+        """Return (width, height) of a template, or None if it is unreadable."""
+        try:
+            import cv2
+
+            path = self.resolve_template(name)
+            image = cv2.imdecode(self._np().fromfile(str(path), dtype=self._np().uint8), cv2.IMREAD_UNCHANGED)
+            if image is None:
+                return None
+            return int(image.shape[1]), int(image.shape[0])
+        except Exception:
+            return None
+
+    # ------------------------------------------------------------------ capture / match
+    def _cv(self) -> tuple[Any, Any]:
+        try:
+            import cv2
+            import numpy as np
+        except Exception as exc:  # pragma: no cover - dependency missing
+            raise ImageDetectionError(f"OpenCV is not available: {exc}") from None
+        return cv2, np
+
+    def _np(self) -> Any:
+        return self._cv()[1]
+
+    def capture_screen_rgb(self) -> Any:
+        """Return the current screen as an RGB ``numpy`` array."""
+        if self._screenshot_func is not None:
+            try:
+                image = self._screenshot_func()
+                _, np = self._cv()
+                return np.ascontiguousarray(np.asarray(image, dtype=np.uint8)[:, :, :3])
+            except Exception as exc:
+                raise ImageDetectionError(f"Screen capture failed: {exc}") from None
+        try:
+            import pyautogui
+
+            image = pyautogui.screenshot()
+            _, np = self._cv()
+            return np.ascontiguousarray(np.asarray(image.convert("RGB"), dtype=np.uint8))
+        except Exception as exc:
+            raise ImageDetectionError(
+                "Screen capture is not available. Run VILLADION in a normal desktop session "
+                f"(capture error: {exc})."
+            ) from None
+
+    def _load_template_gray(self, name: str) -> Any:
+        cv2, np = self._cv()
+        path = self.resolve_template(name)
+        try:
+            mtime = path.stat().st_mtime
+            cached = self._template_cache.get(name)
+            if cached is not None and cached[0] == mtime:
+                return cached[1]
+            image = cv2.imdecode(np.fromfile(str(path), dtype=np.uint8), cv2.IMREAD_GRAYSCALE)
+            if image is None or image.size == 0:
+                raise ImageDetectionError(f"Template '{name}' is not a readable image.")
+            self._template_cache[name] = (mtime, image)
+            return image
+        except ImageDetectionError:
+            raise
+        except Exception as exc:
+            raise ImageDetectionError(f"Could not load template '{name}': {exc}") from None
+
+    def find(self, template_name: str, threshold: float, *, screen_rgb: Any | None = None) -> Match:
+        """Find ``template_name`` in a fresh screenshot or in ``screen_rgb``."""
+        cv2, _ = self._cv()
+        template = self._load_template_gray(template_name)
+        threshold = min(0.999, max(0.0, float(threshold)))
+        try:
+            if screen_rgb is None:
+                screen_rgb = self.capture_screen_rgb()
+            screen_gray = cv2.cvtColor(screen_rgb, cv2.COLOR_RGB2GRAY)
+            th, tw = template.shape[:2]
+            sh, sw = screen_gray.shape[:2]
+            if th > sh or tw > sw or th == 0 or tw == 0:
+                return Match(False, 0.0, 0, 0, tw, th, template_name)
+            result = cv2.matchTemplate(screen_gray, template, cv2.TM_CCOEFF_NORMED)
+            _, max_value, _, max_location = cv2.minMaxLoc(result)
+            confidence = 0.0 if not math.isfinite(max_value) else max(0.0, min(1.0, float(max_value)))
+            if confidence < threshold:
+                return Match(False, confidence, 0, 0, tw, th, template_name)
+            return Match(True, confidence, int(max_location[0]), int(max_location[1]), int(tw), int(th), template_name)
+        except ImageDetectionError:
+            raise
+        except Exception as exc:
+            raise ImageDetectionError(f"Image matching failed: {exc}") from None
