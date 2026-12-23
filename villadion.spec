@@ -1,5 +1,5 @@
 # -*- mode: python ; coding: utf-8 -*-
-"""PyInstaller spec for VILLADION 1.0.0 (Windows, one-folder build).
+"""PyInstaller spec for VILLADION 3.0.0 (Windows, one-folder build).
 
 Build on Windows from the project folder:
     pyinstaller --noconfirm --clean --distpath dist --workpath .build\\pyinstaller villadion.spec
