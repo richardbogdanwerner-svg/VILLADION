@@ -1,1 +1,275 @@
-\"\"\"Default settings, validation and starter macros.\"\"\"\n\nfrom __future__ import annotations\n\nimport copy\nimport re\nimport uuid\nfrom datetime import datetime, timezone\nfrom typing import Any\n\nfrom utils.hotkeys import ALLOWED_HOTKEYS, normalize_hotkey\n\nTHEMES = (\"navy\", \"midnight\", \"graphite\")\nLOG_LEVELS = (\"DEBUG\", \"INFO\", \"WARNING\", \"ERROR\")\nKEY_NAME_RE = re.compile(r\"^[A-Za-z0-9_+\\-]{1,24}$\")\n\nDEFAULT_SETTINGS: dict[str, Any] = {\n    \"version\": 1,\n    \"theme\": \"navy\",\n    \"ui\": {\n        \"page_transitions\": True,\n        \"last_page\": \"Dashboard\",\n    },\n    \"hotkeys\": {\n        \"emergency_stop\": \"f8\",\n        \"stop_macro\": \"f9\",\n        \"pause_resume\": \"f10\",\n    },\n    \"automation\": {\n        \"min_input_interval_ms\": 120,\n        \"max_cycles_per_minute\": 30,\n        \"detection_poll_interval_ms\": 250,\n    },\n    \"safety\": {\n        \"start_countdown_seconds\": 3,\n        \"pause_on_focus_loss\": True,\n        \"target_window_title\": \"Roblox\",\n    },\n    \"fishing\": {\n        \"cast_key\": \"1\",\n        \"reel_key\": \"1\",\n        \"cast_delay_min\": 1.5,\n        \"cast_delay_max\": 2.5,\n        \"reel_hold_min\": 0.8,\n        \"reel_hold_max\": 1.5,\n        \"cycle_delay_min\": 0.8,\n        \"cycle_delay_max\": 1.4,\n        \"randomize\": True,\n        \"repeat_count\": 0,\n    },\n    \"image_detection\": {\n        \"threshold\": 0.82,\n        \"timeout_seconds\": 5.0,\n        \"show_preview\": True,\n        \"test_poll_interval_ms\": 250,\n    },\n    \"logging\": {\n        \"level\": \"INFO\",\n        \"file_logging\": True,\n        \"max_file_mb\": 2,\n        \"backup_count\": 3,\n        \"verbose_actions\": True,\n    },\n    \"startup\": {\n        \"backup_on_launch\": True,\n        \"backup_on_exit\": True,\n        \"keep_last_page\": True,\n    },\n}\n\nVALID_LAST_PAGES = (\"Dashboard\", \"Fishing Macro\", \"Macro Editor\", \"Image Recognition\", \"Statistics\", \"Settings\")\n\n\ndef default_settings() -> dict[str, Any]:\n    \"\"\"Return a fresh copy of the default settings.\"\"\"\n    return copy.deepcopy(DEFAULT_SETTINGS)\n\n\ndef utc_now_iso() -> str:\n    return datetime.now(timezone.utc).isoformat(timespec=\"seconds\")\n\n\ndef _to_float(value: Any, default: float, low: float, high: float) -> float:\n    try:\n        if isinstance(value, bool):\n            raise TypeError\n        number = float(value)\n        if number != number:  # NaN\n            raise ValueError\n    except (TypeError, ValueError):\n        number = default\n    return round(min(high, max(low, number)), 3)\n\n\ndef _to_int(value: Any, default: int, low: int, high: int) -> int:\n    try:\n        if isinstance(value, bool):\n            raise TypeError\n        number = int(value)\n    except (TypeError, ValueError):\n        number = default\n    return min(high, max(low, number))\n\n\ndef _to_bool(value: Any, default: bool) -> bool:\n    if isinstance(value, bool):\n        return value\n    if isinstance(value, (int, float)):\n        return bool(value)\n    if isinstance(value, str):\n        lowered = value.strip().lower()\n        if lowered in (\"1\", \"true\", \"yes\", \"on\"):\n            return True\n        if lowered in (\"0\", \"false\", \"no\", \"off\"):\n            return False\n    return default\n\n\ndef _to_choice(value: Any, default: str, choices: tuple[str, ...]) -> str:\n    text = str(value).strip().lower() if value is not None else \"\"\n    return text if text in choices else default\n\n\ndef _clean_key(value: Any, fallback: str) -> str:\n    text = str(value).strip() if value is not None else \"\"\n    return text if KEY_NAME_RE.match(text) else fallback\n\n\ndef _key_range(block: dict[str, Any], low_key: str, high_key: str, defaults: dict[str, Any], low: float, high: float) -> tuple[float, float]:\n    a = _to_float(block.get(low_key), defaults[low_key], low, high)\n    b = _to_float(block.get(high_key), defaults[high_key], low, high)\n    return (a, b) if a <= b else (b, a)\n\n\ndef sanitize_settings(raw: Any) -> dict[str, Any]:\n    \"\"\"Merge raw JSON with defaults and coerce every value into a safe range.\n\n    Unknown keys are dropped. This keeps old or hand-edited settings files\n    usable and prevents bad values from reaching the automation engine.\n    \"\"\"\n    data = raw if isinstance(raw, dict) else {}\n    defaults = DEFAULT_SETTINGS\n    out = default_settings()\n\n    out[\"theme\"] = _to_choice(data.get(\"theme\"), defaults[\"theme\"], THEMES)\n\n    ui = data.get(\"ui\") if isinstance(data.get(\"ui\"), dict) else {}\n    out[\"ui\"][\"page_transitions\"] = _to_bool(ui.get(\"page_transitions\"), defaults[\"ui\"][\"page_transitions\"])\n    last_page = str(ui.get(\"last_page\", defaults[\"ui\"][\"last_page\"]))\n    out[\"ui\"][\"last_page\"] = last_page if last_page in VALID_LAST_PAGES else defaults[\"ui\"][\"last_page\"]\n\n    # Hotkeys: validate, fall back to defaults, and guarantee unique keys.\n    raw_hotkeys = data.get(\"hotkeys\") if isinstance(data.get(\"hotkeys\"), dict) else {}\n    used: set[str] = set()\n    for slot in (\"emergency_stop\", \"stop_macro\", \"pause_resume\"):\n        candidate = normalize_hotkey(str(raw_hotkeys.get(slot, \"\")))\n        if candidate not in ALLOWED_HOTKEYS or candidate in used:\n            candidate = defaults[\"hotkeys\"][slot]\n            if candidate in used:\n                candidate = next((k for k in ALLOWED_HOTKEYS if k not in used), candidate)\n        used.add(candidate)\n        out[\"hotkeys\"][slot] = candidate\n\n    automation_in = data.get(\"automation\") if isinstance(data.get(\"automation\"), dict) else {}\n    out[\"automation\"][\"min_input_interval_ms\"] = _to_int(\n        automation_in.get(\"min_input_interval_ms\"), defaults[\"automation\"][\"min_input_interval_ms\"], 30, 1000\n    )\n    out[\"automation\"][\"max_cycles_per_minute\"] = _to_int(\n        automation_in.get(\"max_cycles_per_minute\"), defaults[\"automation\"][\"max_cycles_per_minute\"], 1, 120\n    )\n    out[\"automation\"][\"detection_poll_interval_ms\"] = _to_int(\n        automation_in.get(\"detection_poll_interval_ms\"), defaults[\"automation\"][\"detection_poll_interval_ms\"], 50, 2000\n    )\n\n    safety_in = data.get(\"safety\") if isinstance(data.get(\"safety\"), dict) else {}\n    out[\"safety\"][\"start_countdown_seconds\"] = _to_int(\n        safety_in.get(\"start_countdown_seconds\"), defaults[\"safety\"][\"start_countdown_seconds\"], 0, 10\n    )\n    out[\"safety\"][\"pause_on_focus_loss\"] = _to_bool(\n        safety_in.get(\"pause_on_focus_loss\"), defaults[\"safety\"][\"pause_on_focus_loss\"]\n    )\n    target = str(safety_in.get(\"target_window_title\", defaults[\"safety\"][\"target_window_title\"]))\n    out[\"safety\"][\"target_window_title\"] = target.strip()[:80] or defaults[\"safety\"][\"target_window_title\"]\n\n    fishing_in = data.get(\"fishing\") if isinstance(data.get(\"fishing\"), dict) else {}\n    out[\"fishing\"][\"cast_key\"] = _clean_key(fishing_in.get(\"cast_key\"), defaults[\"fishing\"][\"cast_key\"])\n    out[\"fishing\"][\"reel_key\"] = _clean_key(fishing_in.get(\"reel_key\"), defaults[\"fishing\"][\"reel_key\"])\n    cast_min, cast_max = _key_range(\n        fishing_in, \"cast_delay_min\", \"cast_delay_max\", defaults[\"fishing\"], 0.1, 60.0\n    )\n    out[\"fishing\"][\"cast_delay_min\"], out[\"fishing\"][\"cast_delay_max\"] = cast_min, cast_max\n    reel_min, reel_max = _key_range(\n        fishing_in, \"reel_hold_min\", \"reel_hold_max\", defaults[\"fishing\"], 0.1, 60.0\n    )\n    out[\"fishing\"][\"reel_hold_min\"], out[\"fishing\"][\"reel_hold_max\"] = reel_min, reel_max\n    cycle_min, cycle_max = _key_range(\n        fishing_in, \"cycle_delay_min\", \"cycle_delay_max\", defaults[\"fishing\"], 0.1, 60.0\n    )\n    out[\"fishing\"][\"cycle_delay_min\"], out[\"fishing\"][\"cycle_delay_max\"] = cycle_min, cycle_max\n    out[\"fishing\"][\"randomize\"] = _to_bool(fishing_in.get(\"randomize\"), defaults[\"fishing\"][\"randomize\"])\n    out[\"fishing\"][\"repeat_count\"] = _to_int(\n        fishing_in.get(\"repeat_count\"), defaults[\"fishing\"][\"repeat_count\"], 0, 100000\n    )\n\n    image_in = data.get(\"image_detection\") if isinstance(data.get(\"image_detection\"), dict) else {}\n    out[\"image_detection\"][\"threshold\"] = _to_float(\n        image_in.get(\"threshold\"), defaults[\"image_detection\"][\"threshold\"], 0.5, 0.999\n    )\n    out[\"image_detection\"][\"timeout_seconds\"] = _to_float(\n        image_in.get(\"timeout_seconds\"), defaults[\"image_detection\"][\"timeout_seconds\"], 0.5, 60.0\n    )\n    out[\"image_detection\"][\"show_preview\"] = _to_bool(\n        image_in.get(\"show_preview\"), defaults[\"image_detection\"][\"show_preview\"]\n    )\n    out[\"image_detection\"][\"test_poll_interval_ms\"] = _to_int(\n        image_in.get(\"test_poll_interval_ms\"), defaults[\"image_detection\"][\"test_poll_interval_ms\"], 50, 2000\n    )\n\n    logging_in = data.get(\"logging\") if isinstance(data.get(\"logging\"), dict) else {}\n    level = str(logging_in.get(\"level\", defaults[\"logging\"][\"level\"])).upper()\n    out[\"logging\"][\"level\"] = level if level in LOG_LEVELS else defaults[\"logging\"][\"level\"]\n    out[\"logging\"][\"file_logging\"] = _to_bool(\n        logging_in.get(\"file_logging\"), defaults[\"logging\"][\"file_logging\"]\n    )\n    out[\"logging\"][\"max_file_mb\"] = _to_int(\n        logging_in.get(\"max_file_mb\"), defaults[\"logging\"][\"max_file_mb\"], 1, 50\n    )\n    out[\"logging\"][\"backup_count\"] = _to_int(\n        logging_in.get(\"backup_count\"), defaults[\"logging\"][\"backup_count\"], 1, 20\n    )\n    out[\"logging\"][\"verbose_actions\"] = _to_bool(\n        logging_in.get(\"verbose_actions\"), defaults[\"logging\"][\"verbose_actions\"]\n    )\n\n    startup = data.get(\"startup\") if isinstance(data.get(\"startup\"), dict) else {}\n    for key in (\"backup_on_launch\", \"backup_on_exit\", \"keep_last_page\"):\n        out[\"startup\"][key] = _to_bool(startup.get(key), defaults[\"startup\"][key])\n\n    return out\n\n\ndef make_default_macros() -> list[dict[str, Any]]:\n    \"\"\"Return fresh starter macros for a new installation.\"\"\"\n    now = utc_now_iso()\n\n    def macro(name: str, description: str, repeat_count: int, actions: list[dict[str, Any]]) -> dict[str, Any]:\n        return {\n            \"schema\": \"villadion-macro/v1\",\n            \"id\": uuid.uuid4().hex,\n            \"name\": name,\n            \"description\": description,\n            \"repeat_count\": repeat_count,\n            \"actions\": actions,\n            \"created_at\": now,\n            \"updated_at\": now,\n        }\n\n    return [\n        macro(\n            \"VILLADION: Cast & Reel Loop\",\n            \"Starter example. Edit the keys and delays on the Fishing Macro page or in the editor.\",\n            0,\n            [\n                {\"type\": \"key\", \"params\": {\"key\": \"1\", \"mode\": \"tap\"}},\n                {\"type\": \"wait\", \"params\": {\"min_seconds\": 1.5, \"max_seconds\": 2.5}},\n                {\"type\": \"key\", \"params\": {\"key\": \"1\", \"mode\": \"hold\", \"duration_min\": 0.8, \"duration_max\": 1.5}},\n                {\"type\": \"wait\", \"params\": {\"min_seconds\": 0.8, \"max_seconds\": 1.4}},\n            ],\n        ),\n        macro(\n            \"Example: Three Casts\",\n            \"A short finite macro. Edit the keys and delays on the Fishing Macro page or in the editor.\",\n            3,\n            [\n                {\"type\": \"key\", \"params\": {\"key\": \"1\", \"mode\": \"tap\"}},\n                {\"type\": \"wait\", \"params\": {\"min_seconds\": 0.8, \"max_seconds\": 1.2}},\n            ],\n        ),\n    ]\n
+"""Default settings, validation and starter macros."""
+
+from __future__ import annotations
+
+import copy
+import re
+import uuid
+from datetime import datetime, timezone
+from typing import Any
+
+from utils.hotkeys import ALLOWED_HOTKEYS, normalize_hotkey
+
+THEMES = ("navy", "midnight", "graphite")
+LOG_LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR")
+KEY_NAME_RE = re.compile(r"^[A-Za-z0-9_+\-]{1,24}$")
+
+DEFAULT_SETTINGS: dict[str, Any] = {
+    "version": 1,
+    "theme": "navy",
+    "ui": {
+        "page_transitions": True,
+        "last_page": "Dashboard",
+    },
+    "hotkeys": {
+        "emergency_stop": "f8",
+        "stop_macro": "f9",
+        "pause_resume": "f10",
+    },
+    "automation": {
+        "min_input_interval_ms": 120,
+        "max_cycles_per_minute": 30,
+        "detection_poll_interval_ms": 250,
+    },
+    "safety": {
+        "start_countdown_seconds": 3,
+        "pause_on_focus_loss": True,
+        "target_window_title": "Roblox",
+    },
+    "fishing": {
+        "cast_key": "1",
+        "reel_key": "1",
+        "cast_delay_min": 1.5,
+        "cast_delay_max": 2.5,
+        "reel_hold_min": 0.8,
+        "reel_hold_max": 1.5,
+        "cycle_delay_min": 0.8,
+        "cycle_delay_max": 1.4,
+        "randomize": True,
+        "repeat_count": 0,
+    },
+    "image_detection": {
+        "threshold": 0.82,
+        "timeout_seconds": 5.0,
+        "show_preview": True,
+        "test_poll_interval_ms": 250,
+    },
+    "logging": {
+        "level": "INFO",
+        "file_logging": True,
+        "max_file_mb": 2,
+        "backup_count": 3,
+        "verbose_actions": True,
+    },
+    "startup": {
+        "backup_on_launch": True,
+        "backup_on_exit": True,
+        "keep_last_page": True,
+    },
+}
+
+VALID_LAST_PAGES = ("Dashboard", "Fishing Macro", "Macro Editor", "Image Recognition", "Statistics", "Settings")
+
+
+def default_settings() -> dict[str, Any]:
+    """Return a fresh copy of the default settings."""
+    return copy.deepcopy(DEFAULT_SETTINGS)
+
+
+def utc_now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _to_float(value: Any, default: float, low: float, high: float) -> float:
+    try:
+        if isinstance(value, bool):
+            raise TypeError
+        number = float(value)
+        if number != number:  # NaN
+            raise ValueError
+    except (TypeError, ValueError):
+        number = default
+    return round(min(high, max(low, number)), 3)
+
+
+def _to_int(value: Any, default: int, low: int, high: int) -> int:
+    try:
+        if isinstance(value, bool):
+            raise TypeError
+        number = int(value)
+    except (TypeError, ValueError):
+        number = default
+    return min(high, max(low, number))
+
+
+def _to_bool(value: Any, default: bool) -> bool:
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        return bool(value)
+    if isinstance(value, str):
+        lowered = value.strip().lower()
+        if lowered in ("1", "true", "yes", "on"):
+            return True
+        if lowered in ("0", "false", "no", "off"):
+            return False
+    return default
+
+
+def _to_choice(value: Any, default: str, choices: tuple[str, ...]) -> str:
+    text = str(value).strip().lower() if value is not None else ""
+    return text if text in choices else default
+
+
+def _clean_key(value: Any, fallback: str) -> str:
+    text = str(value).strip() if value is not None else ""
+    return text if KEY_NAME_RE.match(text) else fallback
+
+
+def _key_range(block: dict[str, Any], low_key: str, high_key: str, defaults: dict[str, Any], low: float, high: float) -> tuple[float, float]:
+    a = _to_float(block.get(low_key), defaults[low_key], low, high)
+    b = _to_float(block.get(high_key), defaults[high_key], low, high)
+    return (a, b) if a <= b else (b, a)
+
+
+def sanitize_settings(raw: Any) -> dict[str, Any]:
+    """Merge raw JSON with defaults and coerce every value into a safe range.
+
+    Unknown keys are dropped. This keeps old or hand-edited settings files
+    usable and prevents bad values from reaching the automation engine.
+    """
+    data = raw if isinstance(raw, dict) else {}
+    defaults = DEFAULT_SETTINGS
+    out = default_settings()
+
+    out["theme"] = _to_choice(data.get("theme"), defaults["theme"], THEMES)
+
+    ui = data.get("ui") if isinstance(data.get("ui"), dict) else {}
+    out["ui"]["page_transitions"] = _to_bool(ui.get("page_transitions"), defaults["ui"]["page_transitions"])
+    last_page = str(ui.get("last_page", defaults["ui"]["last_page"]))
+    out["ui"]["last_page"] = last_page if last_page in VALID_LAST_PAGES else defaults["ui"]["last_page"]
+
+    # Hotkeys: validate, fall back to defaults, and guarantee unique keys.
+    raw_hotkeys = data.get("hotkeys") if isinstance(data.get("hotkeys"), dict) else {}
+    used: set[str] = set()
+    for slot in ("emergency_stop", "stop_macro", "pause_resume"):
+        candidate = normalize_hotkey(str(raw_hotkeys.get(slot, "")))
+        if candidate not in ALLOWED_HOTKEYS or candidate in used:
+            candidate = defaults["hotkeys"][slot]
+            if candidate in used:
+                candidate = next((k for k in ALLOWED_HOTKEYS if k not in used), candidate)
+        used.add(candidate)
+        out["hotkeys"][slot] = candidate
+
+    automation = data.get("automation") if isinstance(data.get("automation"), dict) else {}
+    out["automation"]["min_input_interval_ms"] = _to_int(
+        automation.get("min_input_interval_ms"), defaults["automation"]["min_input_interval_ms"], 0, 5000
+    )
+    out["automation"]["max_cycles_per_minute"] = _to_int(
+        automation.get("max_cycles_per_minute"), defaults["automation"]["max_cycles_per_minute"], 0, 3600
+    )
+    out["automation"]["detection_poll_interval_ms"] = _to_int(
+        automation.get("detection_poll_interval_ms"), defaults["automation"]["detection_poll_interval_ms"], 50, 5000
+    )
+
+    safety = data.get("safety") if isinstance(data.get("safety"), dict) else {}
+    out["safety"]["start_countdown_seconds"] = _to_int(
+        safety.get("start_countdown_seconds"), defaults["safety"]["start_countdown_seconds"], 0, 10
+    )
+    out["safety"]["pause_on_focus_loss"] = _to_bool(
+        safety.get("pause_on_focus_loss"), defaults["safety"]["pause_on_focus_loss"]
+    )
+    target = safety.get("target_window_title", defaults["safety"]["target_window_title"])
+    out["safety"]["target_window_title"] = str(target).strip()[:80] if target is not None else "Roblox"
+
+    fishing = data.get("fishing") if isinstance(data.get("fishing"), dict) else {}
+    fd = defaults["fishing"]
+    out["fishing"]["cast_key"] = _clean_key(fishing.get("cast_key"), fd["cast_key"])
+    out["fishing"]["reel_key"] = _clean_key(fishing.get("reel_key"), fd["reel_key"])
+    out["fishing"]["cast_delay_min"], out["fishing"]["cast_delay_max"] = _key_range(
+        fishing, "cast_delay_min", "cast_delay_max", fd, 0.0, 600.0
+    )
+    out["fishing"]["reel_hold_min"], out["fishing"]["reel_hold_max"] = _key_range(
+        fishing, "reel_hold_min", "reel_hold_max", fd, 0.01, 600.0
+    )
+    out["fishing"]["cycle_delay_min"], out["fishing"]["cycle_delay_max"] = _key_range(
+        fishing, "cycle_delay_min", "cycle_delay_max", fd, 0.0, 600.0
+    )
+    out["fishing"]["randomize"] = _to_bool(fishing.get("randomize"), fd["randomize"])
+    out["fishing"]["repeat_count"] = _to_int(fishing.get("repeat_count"), fd["repeat_count"], 0, 100000)
+
+    image = data.get("image_detection") if isinstance(data.get("image_detection"), dict) else {}
+    out["image_detection"]["threshold"] = _to_float(
+        image.get("threshold"), defaults["image_detection"]["threshold"], 0.30, 0.99
+    )
+    out["image_detection"]["timeout_seconds"] = _to_float(
+        image.get("timeout_seconds"), defaults["image_detection"]["timeout_seconds"], 0.0, 120.0
+    )
+    out["image_detection"]["show_preview"] = _to_bool(
+        image.get("show_preview"), defaults["image_detection"]["show_preview"]
+    )
+    out["image_detection"]["test_poll_interval_ms"] = _to_int(
+        image.get("test_poll_interval_ms"), defaults["image_detection"]["test_poll_interval_ms"], 50, 2000
+    )
+
+    logging_in = data.get("logging") if isinstance(data.get("logging"), dict) else {}
+    level = str(logging_in.get("level", defaults["logging"]["level"])).upper()
+    out["logging"]["level"] = level if level in LOG_LEVELS else defaults["logging"]["level"]
+    out["logging"]["file_logging"] = _to_bool(
+        logging_in.get("file_logging"), defaults["logging"]["file_logging"]
+    )
+    out["logging"]["max_file_mb"] = _to_int(
+        logging_in.get("max_file_mb"), defaults["logging"]["max_file_mb"], 1, 50
+    )
+    out["logging"]["backup_count"] = _to_int(
+        logging_in.get("backup_count"), defaults["logging"]["backup_count"], 1, 20
+    )
+    out["logging"]["verbose_actions"] = _to_bool(
+        logging_in.get("verbose_actions"), defaults["logging"]["verbose_actions"]
+    )
+
+    startup = data.get("startup") if isinstance(data.get("startup"), dict) else {}
+    for key in ("backup_on_launch", "backup_on_exit", "keep_last_page"):
+        out["startup"][key] = _to_bool(startup.get(key), defaults["startup"][key])
+
+    return out
+
+
+def make_default_macros() -> list[dict[str, Any]]:
+    """Return fresh starter macros for a new installation."""
+    now = utc_now_iso()
+
+    def macro(name: str, description: str, repeat_count: int, actions: list[dict[str, Any]]) -> dict[str, Any]:
+        return {
+            "schema": "villadion-macro/v1",
+            "id": uuid.uuid4().hex,
+            "name": name,
+            "description": description,
+            "repeat_count": repeat_count,
+            "actions": actions,
+            "created_at": now,
+            "updated_at": now,
+        }
+
+    return [
+        macro(
+            "VILLADION: Cast & Reel Loop",
+            "Starter example. Edit the keys and delays on the Fishing Macro page or in the editor.",
+            0,
+            [
+                {"type": "key", "params": {"key": "1", "mode": "tap"}},
+                {"type": "wait", "params": {"min_seconds": 1.5, "max_seconds": 2.5}},
+                {"type": "key", "params": {"key": "1", "mode": "hold", "duration_min": 0.8, "duration_max": 1.5}},
+                {"type": "wait", "params": {"min_seconds": 0.8, "max_seconds": 1.4}},
+            ],
+        ),
+        macro(
+            "Example: Three Casts",
+            "A short finite macro. Runs three cycles and stops by itself.",
+            3,
+            [
+                {"type": "key", "params": {"key": "1", "mode": "tap"}},
+                {"type": "wait", "params": {"min_seconds": 0.8, "max_seconds": 1.2}},
+            ],
+        ),
+    ]
