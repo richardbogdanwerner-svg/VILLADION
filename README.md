@@ -3,7 +3,7 @@
 <img src="assets/villadion_icon_256.png" alt="VILLADION icon" width="72" align="right">
 
 **Publisher:** VILLADION  
-**Version:** 1.0.0  
+**Version:** 3.0.0  
 **Platform:** Windows 10/11 (64-bit recommended)
 
 A lightweight, dark-themed Windows desktop app for configurable Roblox Fisch automation. VILLADION runs keyboard, mouse, delay and OpenCV image-check workflows. It uses PySide6 for the interface, PyAutoGUI for input, pynput for global hotkeys, OpenCV for template matching and plain JSON for every setting and macro.
@@ -111,7 +111,7 @@ VILLADION keeps the interface, automation logic, image handling and configuratio
 ├── docs/
 │   ├── BUILD_AND_TEST_REPORT.md  Build and test report with verified and unverified items
 │   └── screenshots/            Images used in this README
-└── RELEASE_NOTES.md            Release notes for VILLADION 1.0.0
+└── RELEASE_NOTES.md            Release notes for VILLADION 3.0.0
 ```
 
 ### How a run flows
@@ -598,7 +598,7 @@ The Inno Setup script is [`installer/villadion_installer.iss`](installer/villadi
 | Installer output | `dist\VILLADION_Setup_x64.exe` |
 | Executable in the package | `dist\VILLADION\VILLADION.exe` |
 | Application name in Add/Remove Programs | `VILLADION` |
-| Version | `1.0.0` |
+| Version | `3.0.0` |
 | Publisher / company | `VILLADION` |
 | Stable application ID | `{{8F3C2D71-6A4B-4E9D-BC25-7E1A9D4F6C38}` |
 | Default installation directory | `{autopf}\VILLADION` |
@@ -703,4 +703,4 @@ The tests do not need Roblox, Fisch or network access.
 
 ## Version
 
-1.0.0 — local-only desktop application by VILLADION. Python 3.11+, PySide6, PyAutoGUI, pynput, OpenCV, JSON, PyInstaller 6, Inno Setup 6.
+3.0.0 — local-only desktop application by VILLADION. Python 3.11+, PySide6, PyAutoGUI, pynput, OpenCV, JSON, PyInstaller 6, Inno Setup 6.
