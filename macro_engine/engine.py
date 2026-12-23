@@ -394,7 +394,7 @@ class MacroEngine:
             final_status = f"Error: {exc}"
             final_level = "error"
             log.exception("Macro '%s' failed", macro.name)
-            self._emit_status final_status, "error")
+            self._emit_status(final_status, "error")
         finally:
             self._finish(macro, final_status, final_level)
 
@@ -412,7 +412,7 @@ class MacroEngine:
             self.last_status_level = level
             cycles = self.cycle_count
             elapsed = self._final_elapsed
-            started = self._run_started_iso"
+            started = self._run_started_iso
             self._thread = None
         ended = utc_now_iso()
         result = RunResult(
@@ -508,7 +508,7 @@ class MacroEngine:
                     self._backend.key_up(key)
                     self._pacer.mark()
                 return "ok" if held else "aborted"
-            everbose:
+            if verbose:
                 self._emit_action(f"Tap key [{key}].")
             self._backend.press_key(key)
             self._pacer.mark()
@@ -521,13 +521,13 @@ class MacroEngine:
             clicks = int(params.get("clicks", 1))
             if verbose:
                 self._emit_action(f"Click {button} button ×{clicks} at the current cursor.")
-            self._backend.click(ooton, clicks)
+            self._backend.click(button, clicks)
             self._pacer.mark()
             return "ok"
 
         raise RuntimeError(f"Unsupported action type '{action_type}'.")
 
-    def _execute_image_condition((
+    def _execute_image_condition(
         self, params: dict[str, Any], settings: dict[str, Any], poll_seconds: float, verbose: bool
     ) -> tuple[str, bool]:
         template = str(params.get("template", ""))
@@ -535,8 +535,7 @@ class MacroEngine:
         timeout = max(0.0, float(params.get("timeout_seconds", 5.0)))
         if verbose:
             self._emit_action(
-                f"Look for image '
-{emplate}' (threshold {threshold * 100:.0f}%, timeout {timeout:g} s)."
+                f"Look for image '{template}' (threshold {threshold * 100:.0f}%, timeout {timeout:g} s)."
             )
         remaining = timeout
         while True:
@@ -545,10 +544,7 @@ class MacroEngine:
             match = self._detector.find(template, threshold)
             if match.found:
                 if verbose:
-                    self._emit_action(
-                        f"Image '
-{emplate}' found ({match.score_percent}%)."
-                    )
+                    self._emit_action(f"Image '{template}' found ({match.score_percent}%).")
                 if params.get("on_found") == "click":
                     if not self._await_input_ready(settings):
                         return "aborted", False
