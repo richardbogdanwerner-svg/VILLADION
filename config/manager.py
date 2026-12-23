@@ -175,5 +175,51 @@ class ConfigManager:
                 elif len(parts) == 2 and parts[0] == "macros" and name.endswith(".json"):
                     raw = json.loads(archive.read(info).decode("utf-8-sig"))
                     try:
-                        macro_payloads.info.accessor.add_array(raw)
-                    except MacroValidationError
+                        macro_payloads.append(Macro.from_dict(raw).to_dict())
+                    except MacroValidationError as exc:
+                        raise ValueError(f"A macro in the backup is invalid: {exc}") from None
+                elif len(parts) == 2 and parts[0] == "templates" and Path(name).suffix.lower() in _TEMPLATE_SUFFIXES:
+                    safe_template = Path(name).name
+                    if safe_template and safe_template not in template_names:
+                        data = archive.read(info)
+                        (tmp / safe_template).write_bytes(data)
+                        template_names.append(safe_template)
+
+            if settings_data is None and not macro_payloads:
+                raise ValueError("The backup does not contain settings or macros.")
+
+            # Validate before touching current data.
+            for payload in macro_payloads:
+                Macro.from_dict(payload)
+
+            self.create_backup("pre_restore")
+
+            if settings_data is not None:
+                atomic_write_json(self.settings_path, settings_data)
+            for existing in list(self.macros_dir.glob("*.json")):
+                try:
+                    existing.unlink()
+                except OSError:
+                    pass
+            for payload in macro_payloads:
+                atomic_write_json(self.macros_dir / f"{payload['id']}.json", payload)
+            if template_names:
+                for existing in list(self.templates_dir.iterdir()):
+                    if existing.is_file() and existing.suffix.lower() in _TEMPLATE_SUFFIXES:
+                        try:
+                            existing.unlink()
+                        except OSError:
+                            pass
+                for template_name in template_names:
+                    shutil.copy2(tmp / template_name, self.templates_dir / template_name)
+            if has_stats:
+                shutil.copy2(tmp / "stats.json", self.stats_path)
+
+        new_settings = self.load_settings()
+        self.settings = copy.deepcopy(new_settings)
+        log.info("Configuration restored from %s", source.name)
+        return new_settings
+
+    # ------------------------------------------------------------------ helpers
+    def log_file(self) -> Path:
+        return log_file_path(self.logs_dir)
