@@ -202,20 +202,170 @@ pynput may need to compile its Linux input backend. If pip fails while building 
 
 ---
 
-## Quick start
+## How to use VILLADION
 
-1. Start the app with `python main.py`. The **Dashboard** opens.
-2. Open **Fishing Macro**.
-3. Enter the **Cast key** and **Reel key**, for example `1` and `1`. A key name is a single PyAutoGUI name: `1`, `e`, `space`, `enter`, `shift`, `f1`.
-4. Set **Bite wait**, **Reel hold** and **Recover delay** ranges. One cycle taps the cast key, waits, holds the reel key for the reel time, waits, then repeats.
-5. Choose **Repeat count** (`0` = unlimited) and keep **Randomize delays** on for random times inside each range.
-6. Press **Save Settings** or go straight to **Start Macro**; Start also validates and saves the form.
-7. During the countdown (3 seconds by default), switch to the game window. The first input is sent only after the countdown and after the focus guard allows it.
-8. To pause, use the **Pause** button or the pause hotkey. To stop, use **Stop**, the **Stop Everything** button in the sidebar, or the global emergency stop key (**F8** by default).
+This guide covers the normal user workflow: opening the app, configuring the built-in fishing workflow, creating custom macros, using image recognition, controlling a run and keeping your settings safe. You do not need to edit Python files to use the desktop application.
 
-The default emergency stop is **F8**, stop macro is **F9** and pause/resume is **F10**. They work while another application has focus. There is **no global start hotkey**: a macro starts only when you press a start button.
+> **Before you begin:** Open Roblox and Fisch normally, set the game to the resolution and UI scale you intend to use, and check the current in-game controls. VILLADION sends ordinary keyboard and mouse input to the active desktop. It does not understand the game state or guarantee that a workflow will work. Use automation only where it is permitted by the applicable game rules.
 
-No real Roblox or Fisch window is needed to try the editor, settings, backup or the built-in tests.
+### 1. Open VILLADION
+
+**If you installed the Windows version:**
+
+1. Open **VILLADION** from the desktop shortcut or Start Menu.
+2. Wait for the Dashboard to load.
+3. If Windows displays a security warning, only continue if you trust the installer you obtained.
+
+**If you are running from source:** install the requirements as described in [Installation](#installation), then run `python main.py` from the project folder. On Windows, `run_windows.bat` can create the virtual environment, install the requirements and start the app for you.
+
+The sidebar contains six pages:
+
+- **Dashboard** — current status, quick controls, system usage and execution log.
+- **Fishing Macro** — configure and run the built-in cast/wait/reel workflow.
+- **Macro Editor** — create and manage your own action sequences.
+- **Image Recognition** — import and test screen-image templates.
+- **Statistics** — review completed cycles and previous sessions.
+- **Settings** — hotkeys, safety limits, appearance, logs and backups.
+
+### 2. Configure the Fishing Macro
+
+1. Select **Fishing Macro** in the sidebar.
+2. Enter the **Cast key** and **Reel key** that match your current game controls. Examples of valid key names include `1`, `e`, `space`, `enter`, `shift` and `f1`.
+3. Set the timing ranges:
+   - **Bite wait** — how long VILLADION waits after casting.
+   - **Reel hold** — how long the reel key is held.
+   - **Recover delay** — how long it waits before the next cycle.
+4. Choose the **Repeat count**:
+   - `0` means unlimited cycles, until you stop the macro.
+   - `1` means one cycle.
+   - Any positive number sets that many cycles.
+5. Leave **Randomize delays within each range** enabled if you want VILLADION to choose a time inside each minimum/maximum range. Turn it off if you want consistent timing.
+6. Press **Save Settings** to save the configuration. You can also press **Start Macro**; the current form is validated and saved when starting.
+
+The built-in workflow performs the configured cast input, waits for the bite interval, holds the reel input for the configured duration, waits for the recovery interval, and repeats according to the repeat count. The starter keys and timings are examples, not universal Fisch settings.
+
+### 3. Start, pause, resume and stop a run
+
+You can start the built-in fishing workflow from **Dashboard → Start Fishing** or **Fishing Macro → Start Macro**.
+
+1. Make sure the intended game window is ready.
+2. Press the Start button in VILLADION.
+3. Use the start countdown (3 seconds by default) to switch to the game window.
+4. Watch the status on the Dashboard or Fishing Macro page and check the execution log if something unexpected happens.
+
+During a run:
+
+- **Pause** temporarily freezes the workflow. Held keys are released while paused.
+- **Resume** continues a paused workflow.
+- **Stop** ends the current run normally.
+- **Stop Everything** in the sidebar, or the emergency-stop hotkey, immediately stops automation.
+
+Default global hotkeys:
+
+| Key | Action |
+| --- | --- |
+| `F8` | Emergency stop |
+| `F9` | Stop macro |
+| `F10` | Pause / Resume |
+
+These hotkeys can work while VILLADION is in the background, provided the operating system allows the global keyboard listener. There is intentionally **no global Start hotkey**. If hotkeys are unavailable, use the buttons inside the app.
+
+**Focus guard on Windows:** With the default safety setting enabled, VILLADION pauses if the foreground window title no longer contains `Roblox`. Return to the game and press Resume. This helps prevent input being sent to another window. The focus guard is Windows-only.
+
+### 4. Create a custom macro
+
+Use **Macro Editor** when you need a sequence other than the built-in fishing workflow.
+
+1. Open **Macro Editor**.
+2. Select **New** to create a macro, or select an existing macro from the library.
+3. Enter a name and, optionally, a description.
+4. Set the repeat count. As with the Fishing Macro page, `0` means unlimited.
+5. Select **Add Action** and choose an action type.
+6. Configure the action, then add more actions in the order you want them to run.
+7. Select an action and use **Up** or **Down** to change its position. Use **Edit** to change it or **Remove** to delete it from the macro.
+8. Press **Save Macro** before leaving the editor.
+9. Press **Run Macro** to run the saved macro with the normal safety countdown.
+
+Available action types:
+
+- **Keyboard input** — tap a key once or hold it for a configured duration.
+- **Mouse click** — click the current cursor position with the selected mouse button.
+- **Wait / Delay** — wait for a fixed or randomized duration.
+- **Repeat next action** — repeat the single action immediately below it.
+- **Image condition** — check whether an imported template appears on screen, then continue, click the detected match, skip the next action or stop according to the condition settings.
+- **Stop macro** — end the current run.
+
+Use **Duplicate** to make a copy before experimenting with an existing macro. **Import JSON** and **Export JSON** let you move macro definitions between installations. The built-in examples in the `examples/` folder can also be imported.
+
+### 5. Set up Image Recognition
+
+Image Recognition lets a macro look for a visual element on the screen. It uses OpenCV template matching; it is not general object or text recognition.
+
+1. Open **Image Recognition**.
+2. Press **Import Image** and choose a clear crop of the visual element you want to detect. PNG, JPG, JPEG, BMP and WEBP are supported.
+3. Select the imported template to preview it.
+4. Adjust the **Confidence threshold** and **Detection timeout** if necessary, then press **Save Settings**.
+5. Select the template and press **Test Detection**. Switch to the target window during the one-second start delay.
+6. Review the result and screenshot preview, if enabled. Use **Cancel** to stop a test.
+7. In **Macro Editor**, add an **Image condition** action and select the same template. Configure its threshold, timeout and what should happen when the image is or is not found.
+
+Practical tips:
+
+- Use a small, sharp crop rather than a full-screen image.
+- Capture the template at the same game resolution and UI scale you will use during the macro.
+- If the template is missed, try a slightly lower confidence threshold or a longer timeout.
+- If the wrong element is matched, use a more distinctive crop or raise the threshold.
+- Do not remove a template that a saved macro depends on unless you intend to replace or edit that condition.
+
+### 6. Read the Dashboard and Statistics
+
+The **Dashboard** is the live overview:
+
+- **Macro status** shows whether the workflow is stopped, starting, running or paused.
+- **Active macro** identifies the current or most recently used macro.
+- **Session duration** shows active time and excludes pauses.
+- **Cycles** shows completed passes.
+- **Last execution status** reports the latest event or error.
+- **CPU and RAM** show the app's resource usage while the Dashboard is visible.
+- **Execution Log** records actions, status changes and errors. **Clear view** clears only the on-screen log; it does not delete log files. Use **Open log file** to inspect the saved log.
+
+Open **Statistics** to review total cycles, today's cycles, recorded sessions, total active runtime, cycles by macro, the 14-day chart and recent sessions. Statistics are stored locally and persist between launches.
+
+### 7. Configure safety, hotkeys and appearance
+
+Open **Settings** and review these sections before running a macro:
+
+- **Global Hotkeys:** change Emergency stop, Stop macro and Pause / Resume. Click a hotkey field and press an allowed key (F1–F12, Pause or Scroll Lock). The three hotkeys must be different. Press **Save Settings**.
+- **Automation & Safety:** adjust the minimum interval between inputs, maximum cycles per minute, start countdown, focus-loss pause and target window title. Keep sensible limits; `0` disables the corresponding cycle-rate limit.
+- **Appearance & Startup:** select a dark theme, control page transitions, reopen the last page and choose whether to create backups on launch or exit.
+- **Logging:** select the log level and whether file logging and individual action logging are enabled.
+- **Configuration Backup:** create a backup, restore a previous backup or open the data, logs and backups folders.
+
+Press **Save Settings** to apply changes. Press **Revert** to reload the last saved settings. Do not restore a backup while a macro is running; stop the macro first.
+
+### 8. Back up or restore your data
+
+VILLADION stores settings, macros, templates, statistics, logs and backups in your user data folder. On a standard Windows installation this is:
+
+`%APPDATA%\\VILLADION`
+
+1. Open **Settings → Configuration Backup**.
+2. Press **Create Backup Now** before making major changes.
+3. To restore, press **Restore Backup…** and select a VILLADION backup archive.
+4. VILLADION validates the archive and creates a pre-restore backup before replacing the saved configuration.
+
+The uninstaller does not remove this user data. Keep a separate copy of important macros and templates if you are moving to another PC.
+
+### 9. If something does not work
+
+- **The macro does nothing:** wait for the countdown, check that the game window is focused, then read the execution log.
+- **The macro pauses automatically:** on Windows, the focus guard may have detected that Roblox is no longer the foreground window. Return to the game and press Resume.
+- **A hotkey does not respond:** check the Global Hotkeys status in Settings. If global hotkeys are unavailable, use the in-app controls.
+- **An image condition fails:** confirm the template is still in the library and matches the current resolution and UI scale.
+- **Inputs go to the wrong window:** stop the macro immediately. Check the target-window title and focus-guard setting before trying again.
+- **The app cannot capture the screen:** check that it is running in an unlocked desktop session and that screen-capture permissions are available.
+
+For additional technical details, see [Troubleshooting](#troubleshooting), [Safety and reliability](#safety-and-reliability), and [Scope and limitations](#scope-and-limitations).
 
 ---
 
