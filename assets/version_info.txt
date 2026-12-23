@@ -17,12 +17,12 @@ VSVersionInfo(
           [
             StringStruct('CompanyName', 'VILLADION'),
             StringStruct('FileDescription', 'VILLADION'),
-            StringStruct('FileVersion', '1.0.0'),
+            StringStruct('FileVersion', '3.0.0'),
             StringStruct('InternalName', 'VILLADION'),
             StringStruct('LegalCopyright', 'Copyright (C) 2026 VILLADION'),
             StringStruct('OriginalFilename', 'VILLADION.exe'),
             StringStruct('ProductName', 'VILLADION'),
-            StringStruct('ProductVersion', '1.0.0'),
+            StringStruct('ProductVersion', '3.0.0'),
           ],
         )
       ]
