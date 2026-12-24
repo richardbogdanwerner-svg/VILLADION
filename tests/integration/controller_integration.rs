@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use automation_controller::{AutomationController, ControllerDeps};
 use hotkey_manager::LocalListener;
 use input_manager::{AlwaysFocused, RecordingBackend};
-use macro_engine::{Action, MacroState, RunStatus};
+use macro_engine::{Action, MacroState, OnTimeout, RunStatus};
 use villadion_core::frame::SyntheticSource;
 use villadion_core::FrameSource;
 
@@ -230,6 +230,166 @@ fn fishing_macro_generation_uses_settings() {
         found.is_some(),
         "the generated macro must be saved to the library"
     );
+    controller.shutdown();
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn event_ownership_records_a_completed_run_exactly_once() {
+    let (controller, _listener, _backend, dir) = build_controller("event-ownership-complete");
+
+    let macro_model = villadion_workspace_tests::quick_macro("Owned complete", 1);
+    let expected_name = macro_model.name.clone();
+    controller.core().start_macro(macro_model).unwrap();
+    assert!(wait_finished(&controller, Duration::from_secs(3)));
+
+    controller.tick();
+    let status = controller.status();
+    assert_eq!(status.engine.state, MacroState::Completed);
+    assert_eq!(status.stats_summary.total_runs, 1);
+    assert_eq!(status.stats_summary.completed, 1);
+    assert_eq!(controller.core().statistics().records().len(), 1);
+    assert_eq!(
+        controller.core().statistics().records()[0].macro_name,
+        expected_name
+    );
+
+    for _ in 0..5 {
+        let repeated = controller.status();
+        assert_eq!(repeated.stats_summary.total_runs, 1);
+        assert_eq!(repeated.stats_summary.completed, 1);
+    }
+    assert_eq!(controller.core().statistics().records().len(), 1);
+
+    for _ in 0..5 {
+        controller.tick();
+    }
+    assert_eq!(controller.status().stats_summary.total_runs, 1);
+    assert_eq!(controller.core().statistics().records().len(), 1);
+
+    for _ in 0..5 {
+        controller.tick();
+        let alternating = controller.status();
+        assert_eq!(alternating.stats_summary.total_runs, 1);
+    }
+    assert_eq!(controller.core().statistics().records().len(), 1);
+
+    controller.shutdown();
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn event_ownership_records_failed_and_cancelled_runs_once() {
+    let dir = villadion_workspace_tests::temp_dir("event-ownership-failed");
+    let listener = Arc::new(hotkey_manager::LocalListener::new());
+    let backend = Arc::new(input_manager::FailingBackend);
+    let source: Arc<dyn villadion_core::FrameSource> =
+        Arc::new(villadion_core::frame::SyntheticSource::new(64, 48));
+    let controller = AutomationController::new(ControllerDeps {
+        data_dir: dir.clone(),
+        source,
+        backend: backend.clone(),
+        hotkey_listener: listener,
+        focus: Arc::new(input_manager::AlwaysFocused),
+    })
+    .expect("controller starts");
+
+    let failed_macro = villadion_workspace_tests::quick_macro("Owned failed", 1);
+    controller.core().start_macro(failed_macro).unwrap();
+    assert!(wait_finished(&controller, Duration::from_secs(3)));
+    controller.tick();
+    let failed_status = controller.status();
+    assert_eq!(failed_status.engine.state, MacroState::Failed);
+    assert_eq!(failed_status.stats_summary.total_runs, 1);
+    assert_eq!(failed_status.stats_summary.failed, 1);
+    assert_eq!(controller.core().statistics().records().len(), 1);
+    assert_eq!(
+        controller.core().statistics().records()[0].status,
+        RunStatus::Failed
+    );
+
+    for _ in 0..5 {
+        controller.tick();
+        let repeated = controller.status();
+        assert_eq!(repeated.stats_summary.total_runs, 1);
+        assert_eq!(repeated.stats_summary.failed, 1);
+    }
+    assert_eq!(controller.core().statistics().records().len(), 1);
+
+    controller.shutdown();
+    std::fs::remove_dir_all(&dir).ok();
+
+    let (controller, _listener, _backend, dir) = build_controller("event-ownership-cancelled");
+    let cancelled_macro = macro_engine::Macro::create(
+        "Owned cancelled",
+        "",
+        1,
+        vec![Action::WaitColorAppears {
+            profile: "Red".into(),
+            timeout_seconds: 0.02,
+            on_timeout: OnTimeout::Stop,
+        }],
+    )
+    .unwrap();
+    controller.core().start_macro(cancelled_macro).unwrap();
+    assert!(wait_finished(&controller, Duration::from_secs(3)));
+    controller.tick();
+    let cancelled_status = controller.status();
+    assert_eq!(cancelled_status.engine.state, MacroState::Cancelled);
+    assert_eq!(cancelled_status.stats_summary.total_runs, 1);
+    assert_eq!(cancelled_status.stats_summary.cancelled, 1);
+    assert_eq!(controller.core().statistics().records().len(), 1);
+    assert_eq!(
+        controller.core().statistics().records()[0].status,
+        RunStatus::Cancelled
+    );
+
+    for _ in 0..5 {
+        controller.tick();
+        let repeated = controller.status();
+        assert_eq!(repeated.stats_summary.total_runs, 1);
+        assert_eq!(repeated.stats_summary.cancelled, 1);
+    }
+    assert_eq!(controller.core().statistics().records().len(), 1);
+
+    controller.shutdown();
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn event_ownership_records_multiple_sequential_runs_once_each() {
+    let (controller, _listener, _backend, dir) = build_controller("event-ownership-sequence");
+
+    for index in 0..3 {
+        let macro_model = villadion_workspace_tests::quick_macro(&format!("Owned seq {index}"), 1);
+        let expected_name = macro_model.name.clone();
+        controller.core().start_macro(macro_model).unwrap();
+        assert!(wait_finished(&controller, Duration::from_secs(3)));
+        controller.tick();
+
+        let status = controller.status();
+        assert_eq!(status.stats_summary.total_runs, index + 1);
+        assert_eq!(status.stats_summary.completed, index + 1);
+        assert_eq!(controller.core().statistics().records().len(), index + 1);
+        assert_eq!(
+            controller
+                .core()
+                .statistics()
+                .records()
+                .last()
+                .unwrap()
+                .macro_name,
+            expected_name
+        );
+
+        for _ in 0..3 {
+            controller.tick();
+            let polled = controller.status();
+            assert_eq!(polled.stats_summary.total_runs, index + 1);
+        }
+        assert_eq!(controller.core().statistics().records().len(), index + 1);
+    }
+
     controller.shutdown();
     std::fs::remove_dir_all(&dir).ok();
 }

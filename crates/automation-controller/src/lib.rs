@@ -368,14 +368,10 @@ impl AutomationController {
     }
 
     pub fn status(&self) -> ControllerStatus {
+        // `AutomationCore::tick` is the single owner of engine event draining
+        // and finished-run recording. `status()` only reports the current state.
         let engine = self.core.engine.snapshot();
         let fusion = self.core.fusion.snapshot();
-        let engine_events = self.core.engine.drain_events();
-        for event in &engine_events {
-            if let EngineEvent::Finished { result } = event {
-                self.core.record_result(result);
-            }
-        }
         let metrics = self
             .core
             .metrics
