@@ -11,13 +11,16 @@ use serde_json::Value;
 pub const SETTINGS_SCHEMA_VERSION: u32 = 1;
 pub const THEMES: [&str; 3] = ["navy", "midnight", "graphite"];
 pub const LOG_LEVELS: [&str; 4] = ["DEBUG", "INFO", "WARNING", "ERROR"];
-pub const VALID_LAST_PAGES: [&str; 6] = [
+pub const VALID_LAST_PAGES: [&str; 9] = [
     "Dashboard",
     "Fishing Macro",
     "Macro Editor",
     "Image Recognition",
     "Statistics",
     "Settings",
+    "Macro Studio",
+    "Custom Macro Studio",
+    "CUSTOM MACRO STUDIO",
 ];
 pub const ALLOWED_HOTKEYS: [&str; 14] = [
     "f1",

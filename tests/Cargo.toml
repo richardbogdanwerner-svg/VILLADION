@@ -44,3 +44,7 @@ path = "regression/legacy_regression.rs"
 [[test]]
 name = "performance_smoke"
 path = "performance/performance_smoke.rs"
+
+[[test]]
+name = "release_consistency"
+path = "regression/release_consistency.rs"

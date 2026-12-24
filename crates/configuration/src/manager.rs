@@ -7,6 +7,7 @@ use std::sync::RwLock;
 use serde_json::Value;
 use tracing::{error, info, warn};
 use villadion_core::io::{atomic_write_json, read_json};
+use villadion_core::StorageLayout;
 
 use crate::backups::{list_backups, now_unix, read_backup, write_backup, BackupBundle};
 use crate::settings::{sanitize_settings, AppSettings};
@@ -25,6 +26,8 @@ pub struct ConfigManager {
     macros_dir: PathBuf,
     templates_dir: PathBuf,
     profiles_dir: PathBuf,
+    custom_macros_dir: PathBuf,
+    workflows_dir: PathBuf,
     backups_dir: PathBuf,
     logs_dir: PathBuf,
     settings: RwLock<AppSettings>,
@@ -34,28 +37,23 @@ impl ConfigManager {
     /// Open (or create) the data folder and load the settings.
     pub fn open(data_dir: impl Into<PathBuf>) -> std::io::Result<(Self, SettingsLoadReport)> {
         let data_dir = data_dir.into();
-        let settings_path = data_dir.join("settings.json");
+        let layout = StorageLayout::new(&data_dir);
+        layout
+            .ensure_dirs()
+            .map_err(|err| std::io::Error::other(err.to_string()))?;
         let manager = Self {
-            stats_path: data_dir.join("stats.json"),
-            macros_dir: data_dir.join("macros"),
-            templates_dir: data_dir.join("templates"),
-            profiles_dir: data_dir.join("color_profiles"),
-            backups_dir: data_dir.join("backups"),
-            logs_dir: data_dir.join("logs"),
-            data_dir,
-            settings_path,
+            stats_path: layout.stats_file(),
+            macros_dir: layout.macros_dir(),
+            templates_dir: layout.templates_dir(),
+            profiles_dir: layout.profiles_dir(),
+            custom_macros_dir: layout.custom_macros_dir(),
+            workflows_dir: layout.workflows_dir(),
+            backups_dir: layout.backups_dir(),
+            logs_dir: layout.logs_dir(),
+            data_dir: layout.root().to_path_buf(),
+            settings_path: layout.settings_file(),
             settings: RwLock::new(AppSettings::default()),
         };
-        for folder in [
-            &manager.data_dir,
-            &manager.macros_dir,
-            &manager.templates_dir,
-            &manager.profiles_dir,
-            &manager.backups_dir,
-            &manager.logs_dir,
-        ] {
-            fs::create_dir_all(folder)?;
-        }
         let (settings, report) = manager.load_settings();
         *manager.settings.write().expect("settings lock") = settings;
         Ok((manager, report))
@@ -78,6 +76,12 @@ impl ConfigManager {
     }
     pub fn profiles_dir(&self) -> &Path {
         &self.profiles_dir
+    }
+    pub fn custom_macros_dir(&self) -> &Path {
+        &self.custom_macros_dir
+    }
+    pub fn workflows_dir(&self) -> &Path {
+        &self.workflows_dir
     }
     pub fn backups_dir(&self) -> &Path {
         &self.backups_dir

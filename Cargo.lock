@@ -2589,7 +2589,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "villadion-automation-controller"
-version = "3.0.0"
+version = "4.0.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -2609,7 +2609,7 @@ dependencies = [
 
 [[package]]
 name = "villadion-color-tracking"
-version = "3.0.0"
+version = "4.0.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -2620,7 +2620,7 @@ dependencies = [
 
 [[package]]
 name = "villadion-configuration"
-version = "3.0.0"
+version = "4.0.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -2633,7 +2633,7 @@ dependencies = [
 
 [[package]]
 name = "villadion-core"
-version = "3.0.0"
+version = "4.0.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -2642,7 +2642,7 @@ dependencies = [
 
 [[package]]
 name = "villadion-custom-macro"
-version = "3.0.0"
+version = "4.0.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -2651,7 +2651,7 @@ dependencies = [
 
 [[package]]
 name = "villadion-desktop"
-version = "3.0.0"
+version = "4.0.0"
 dependencies = [
  "anyhow",
  "eframe",
@@ -2676,7 +2676,7 @@ dependencies = [
 
 [[package]]
 name = "villadion-detection-fusion"
-version = "3.0.0"
+version = "4.0.0"
 dependencies = [
  "image",
  "serde",
@@ -2690,7 +2690,7 @@ dependencies = [
 
 [[package]]
 name = "villadion-diagnostics"
-version = "3.0.0"
+version = "4.0.0"
 dependencies = [
  "serde",
  "thiserror 2.0.21",
@@ -2699,8 +2699,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "villadion-events"
+version = "4.0.0"
+
+[[package]]
 name = "villadion-hotkey-manager"
-version = "3.0.0"
+version = "4.0.0"
 dependencies = [
  "serde",
  "thiserror 2.0.21",
@@ -2709,7 +2713,7 @@ dependencies = [
 
 [[package]]
 name = "villadion-input-manager"
-version = "3.0.0"
+version = "4.0.0"
 dependencies = [
  "serde",
  "thiserror 2.0.21",
@@ -2717,7 +2721,7 @@ dependencies = [
 
 [[package]]
 name = "villadion-macro-engine"
-version = "3.0.0"
+version = "4.0.0"
 dependencies = [
  "crossbeam-channel",
  "rand",
@@ -2732,7 +2736,7 @@ dependencies = [
 
 [[package]]
 name = "villadion-monitoring"
-version = "3.0.0"
+version = "4.0.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -2746,7 +2750,7 @@ dependencies = [
 
 [[package]]
 name = "villadion-platform-windows"
-version = "3.0.0"
+version = "4.0.0"
 dependencies = [
  "thiserror 2.0.21",
  "tracing",
@@ -2758,7 +2762,7 @@ dependencies = [
 
 [[package]]
 name = "villadion-vision-engine"
-version = "3.0.0"
+version = "4.0.0"
 dependencies = [
  "image",
  "serde",
@@ -2770,7 +2774,7 @@ dependencies = [
 
 [[package]]
 name = "villadion-workspace-tests"
-version = "3.0.0"
+version = "4.0.0"
 dependencies = [
  "image",
  "serde_json",

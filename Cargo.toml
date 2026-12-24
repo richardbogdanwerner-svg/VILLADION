@@ -13,13 +13,14 @@ members = [
     "crates/monitoring",
     "crates/diagnostics",
     "crates/platform-windows",
+    "crates/events",
     "app/villadion-desktop",
     "crates/custom-macro",
     "tests",
 ]
 
 [workspace.package]
-version = "3.0.0"
+version = "4.0.0"
 edition = "2021"
 rust-version = "1.80"
 license = "MIT"
