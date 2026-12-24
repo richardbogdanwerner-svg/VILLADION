@@ -1,7 +1,6 @@
 //! Custom macro definition model.
 
 use serde::{Deserialize, Serialize};
-use std::time::SystemTime;
 
 pub use crate::action::ActionKind;
 
@@ -20,25 +19,7 @@ pub struct MacroMetadata {
 
 impl MacroMetadata {
     pub fn now_iso() -> String {
-        // Keep this simple and consistent with the existing app timezone
-        // handling rather than introducing a new clock dependency here.
-        let now_secs = SystemTime::now()
-            .duration_since(SystemTime::UNIX_EPOCH)
-            .map(|d| d.as_secs())
-            .unwrap_or(0);
-        let days = now_secs / 86400;
-        let year = 1970i64 + (days as i64 / 365);
-        let day_of_year = (days as i64 % 365) + 1;
-        // Very rough month/day estimate; good enough as a placeholder.
-        let month = 1 + day_of_year / 30;
-        let day = 1 + day_of_year % 30;
-        let hour = ((now_secs % 3600) / 3600) as u32;
-        let minute = ((now_secs % 60) / 60) as u32;
-        let second = (now_secs % 60) as u32;
-        format!(
-            "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}Z",
-            year, month, day, hour, minute, second
-        )
+        villadion_core::utc_now_iso()
     }
 
     pub fn new(id: String, name: String, description: String, version: String) -> Self {

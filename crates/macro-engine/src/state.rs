@@ -14,6 +14,8 @@ pub enum MacroState {
     Paused,
     Stopping,
     Completed,
+    Stopped,
+    Cancelled,
     Failed,
     EmergencyStopped,
 }
@@ -28,6 +30,8 @@ impl MacroState {
             MacroState::Paused => "PAUSED",
             MacroState::Stopping => "STOPPING",
             MacroState::Completed => "COMPLETED",
+            MacroState::Stopped => "STOPPED",
+            MacroState::Cancelled => "CANCELLED",
             MacroState::Failed => "FAILED",
             MacroState::EmergencyStopped => "EMERGENCY_STOPPED",
         }
@@ -51,6 +55,8 @@ impl MacroState {
             self,
             MacroState::Idle
                 | MacroState::Completed
+                | MacroState::Stopped
+                | MacroState::Cancelled
                 | MacroState::Failed
                 | MacroState::EmergencyStopped
         )
@@ -61,19 +67,47 @@ impl MacroState {
         use MacroState::*;
         match self {
             Idle => &[Starting],
-            Starting => &[Running, Stopping, Completed, Failed, EmergencyStopped],
-            Running => &[Pausing, Stopping, Completed, Failed, EmergencyStopped],
+            Starting => &[
+                Running,
+                Stopping,
+                Completed,
+                Stopped,
+                Cancelled,
+                Failed,
+                EmergencyStopped,
+            ],
+            Running => &[
+                Pausing,
+                Stopping,
+                Completed,
+                Stopped,
+                Cancelled,
+                Failed,
+                EmergencyStopped,
+            ],
             Pausing => &[
                 Paused,
                 Running,
                 Stopping,
                 Completed,
+                Stopped,
+                Cancelled,
                 Failed,
                 EmergencyStopped,
             ],
-            Paused => &[Running, Stopping, Completed, Failed, EmergencyStopped],
-            Stopping => &[Completed, Failed, EmergencyStopped],
+            Paused => &[
+                Running,
+                Stopping,
+                Completed,
+                Stopped,
+                Cancelled,
+                Failed,
+                EmergencyStopped,
+            ],
+            Stopping => &[Completed, Stopped, Cancelled, Failed, EmergencyStopped],
             Completed => &[Starting],
+            Stopped => &[Starting],
+            Cancelled => &[Starting],
             Failed => &[Starting],
             EmergencyStopped => &[Starting],
         }
@@ -157,11 +191,15 @@ mod tests {
             Stopping,
             Completed,
             Failed,
+            Stopped,
+            Cancelled,
             EmergencyStopped,
         ] {
             assert!(!state.as_str().is_empty());
         }
         assert_eq!(Running.as_str(), "RUNNING");
+        assert_eq!(Stopped.as_str(), "STOPPED");
+        assert_eq!(Cancelled.as_str(), "CANCELLED");
         assert_eq!(EmergencyStopped.as_str(), "EMERGENCY_STOPPED");
     }
 }

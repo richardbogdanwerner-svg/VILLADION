@@ -53,8 +53,8 @@ mod windows_impl {
     };
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         EnumWindows, GetForegroundWindow, GetSystemMetrics, GetWindowTextLengthW, GetWindowTextW,
-        IsWindowVisible, PeekMessageW, SetForegroundWindow, MSG, PM_REMOVE, SM_CXSCREEN,
-        SM_CYSCREEN, WM_HOTKEY,
+        IsWindowVisible, PeekMessageW, SetCursorPos, SetForegroundWindow, MSG, PM_REMOVE,
+        SM_CXSCREEN, SM_CYSCREEN, WM_HOTKEY,
     };
 
     fn wide(text: &str) -> Vec<u16> {
@@ -399,6 +399,13 @@ mod windows_impl {
             }
             Ok(())
         }
+        fn mouse_move(&self, x: i32, y: i32) -> InputResult<()> {
+            if unsafe { SetCursorPos(x, y) } == 0 {
+                Err(InputError::Backend("SetCursorPos failed".into()))
+            } else {
+                Ok(())
+            }
+        }
         fn name(&self) -> &str {
             "windows"
         }
@@ -535,6 +542,11 @@ mod fallback {
         fn mouse_click(&self, _button: &str, _clicks: u32) -> InputResult<()> {
             Err(InputError::Unavailable(
                 "mouse injection requires Windows".into(),
+            ))
+        }
+        fn mouse_move(&self, _x: i32, _y: i32) -> InputResult<()> {
+            Err(InputError::Unavailable(
+                "mouse movement requires Windows".into(),
             ))
         }
         fn name(&self) -> &str {

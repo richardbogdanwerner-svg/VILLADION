@@ -40,6 +40,7 @@ pub enum InputKind {
     MouseDown,
     MouseUp,
     MouseClick,
+    MouseMove,
 }
 
 /// A backend that sends real input events.
@@ -50,6 +51,8 @@ pub trait InputBackend: Send + Sync {
     fn mouse_down(&self, button: &str) -> InputResult<()>;
     fn mouse_up(&self, button: &str) -> InputResult<()>;
     fn mouse_click(&self, button: &str, clicks: u32) -> InputResult<()>;
+    /// Move the cursor to absolute screen coordinates.
+    fn mouse_move(&self, x: i32, y: i32) -> InputResult<()>;
     fn name(&self) -> &str;
 }
 
@@ -120,6 +123,10 @@ impl InputBackend for RecordingBackend {
         }
         Ok(())
     }
+    fn mouse_move(&self, x: i32, y: i32) -> InputResult<()> {
+        self.push(InputKind::MouseMove, &format!("{x},{y}"));
+        Ok(())
+    }
     fn name(&self) -> &str {
         "recording"
     }
@@ -145,6 +152,9 @@ impl InputBackend for FailingBackend {
         Err(InputError::Backend("simulated input failure".into()))
     }
     fn mouse_click(&self, _button: &str, _clicks: u32) -> InputResult<()> {
+        Err(InputError::Backend("simulated input failure".into()))
+    }
+    fn mouse_move(&self, _x: i32, _y: i32) -> InputResult<()> {
         Err(InputError::Backend("simulated input failure".into()))
     }
     fn name(&self) -> &str {

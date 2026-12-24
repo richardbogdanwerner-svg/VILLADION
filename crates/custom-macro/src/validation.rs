@@ -18,5 +18,26 @@ pub fn validate(macro_model: &CustomMacro) -> Vec<ValidationError> {
             "Macro needs at least one action".into(),
         ));
     }
+    let mut seen = std::collections::BTreeSet::new();
+    for (index, node) in macro_model.actions.iter().enumerate() {
+        if node.id.trim().is_empty() {
+            errors.push(ValidationError::Critical(format!(
+                "Action {} has no id",
+                index + 1
+            )));
+        } else if !seen.insert(node.id.clone()) {
+            errors.push(ValidationError::Critical(format!(
+                "Action {} reuses id '{}'",
+                index + 1,
+                node.id
+            )));
+        }
+        if !node.config.is_object() {
+            errors.push(ValidationError::Critical(format!(
+                "Action {} parameters must be a JSON object",
+                index + 1
+            )));
+        }
+    }
     errors
 }

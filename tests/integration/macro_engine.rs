@@ -6,10 +6,10 @@ use std::time::{Duration, Instant};
 
 use input_manager::{FailingBackend, InputKind, RecordingBackend};
 use macro_engine::{
-    Action, Branch, KeyMode, Macro, MacroEngine, MacroState, OnFound, OnNotFound, OnTimeout,
-    RunStatus, RuntimeConfig,
+    Action, Branch, CompiledPlan, Instruction, KeyMode, Macro, MacroEngine, MacroState, OnFound,
+    OnNotFound, OnTimeout, Op, RunStatus, RuntimeConfig, SourceRef, TerminalStatus, PLAN_SCHEMA,
 };
-use villadion_workspace_tests::{quick_macro, ScriptedProvider};
+use villadion_workspace_tests::{quick_macro, FlakyBackend, ScriptedProvider};
 
 fn fast_config() -> RuntimeConfig {
     RuntimeConfig {
@@ -88,7 +88,11 @@ fn start_is_rejected_while_running_and_allowed_after_stop() {
     );
     assert!(engine.stop("test stop"));
     assert!(engine.wait_until_idle(Duration::from_secs(3)));
-    assert_eq!(engine.state(), MacroState::Completed);
+    assert_eq!(engine.state(), MacroState::Stopped);
+    assert_eq!(
+        engine.snapshot().last_result.unwrap().status,
+        RunStatus::Stopped
+    );
     // Starting again after STOPPED is valid.
     engine
         .start(quick_macro("After stop", 1), fast_config())
@@ -343,6 +347,11 @@ fn image_condition_click_and_skip_next() {
         .events()
         .iter()
         .any(|e| e.kind == InputKind::MouseClick && e.key == "left"));
+    // The click must land on the detected match, not on the current cursor.
+    assert!(backend
+        .events()
+        .iter()
+        .any(|e| e.kind == InputKind::MouseMove && e.key == "20,20"));
     engine.shutdown();
 
     // Missing -> skip the next (long) wait.
@@ -436,13 +445,17 @@ fn color_actions_wait_detect_and_branch() {
     engine.start(model, fast_config()).unwrap();
     assert!(engine.wait_until_idle(Duration::from_secs(3)));
     let result = engine.snapshot().last_result.unwrap();
-    assert_eq!(result.status, RunStatus::Completed);
+    assert_eq!(result.status, RunStatus::Cancelled);
     assert!(
         result.reason.contains("did not appear"),
         "{}",
         result.reason
     );
-    assert_eq!(engine.state(), MacroState::Completed);
+    assert_eq!(engine.state(), MacroState::Cancelled);
+    assert_eq!(
+        result.failure_category.as_deref(),
+        Some("detection_condition_not_met")
+    );
     assert!(
         engine.snapshot().detection_polls >= 2,
         "must poll more than once before timeout"
@@ -587,4 +600,269 @@ fn reliability_monitor_records_measured_action_timing() {
         timing.action_label
     );
     engine.shutdown();
+}
+
+fn recovery_plan(max_retries: u32) -> CompiledPlan {
+    CompiledPlan {
+        schema: PLAN_SCHEMA.into(),
+        macro_id: "recovery".into(),
+        macro_name: "Recovery".into(),
+        repeat_count: 1,
+        entry: 0,
+        repeat_slots: 0,
+        instructions: vec![
+            Instruction {
+                source: None,
+                op: Op::Recovery {
+                    max_retries,
+                    delay_ms: 0,
+                },
+                next: 1,
+            },
+            Instruction {
+                source: Some(SourceRef {
+                    node_id: Some("n1".into()),
+                    action_index: None,
+                    label: "Tap".into(),
+                }),
+                op: Op::Key {
+                    key: "1".into(),
+                    mode: KeyMode::Tap,
+                    duration_min: 0.0,
+                    duration_max: 0.0,
+                },
+                next: 2,
+            },
+            Instruction {
+                source: Some(SourceRef {
+                    node_id: Some("n2".into()),
+                    action_index: None,
+                    label: "Stop".into(),
+                }),
+                op: Op::Stop {
+                    status: TerminalStatus::Completed,
+                    category: None,
+                    reason: "done".into(),
+                },
+                next: 3,
+            },
+        ],
+    }
+}
+
+#[test]
+fn user_stop_reports_stopped_and_counts_a_cancelled_action() {
+    let backend = Arc::new(RecordingBackend::new());
+    let engine = MacroEngine::new(backend, Arc::new(ScriptedProvider::default()));
+    let model = Macro::create(
+        "Long wait",
+        "",
+        1,
+        vec![Action::Wait {
+            min_seconds: 5.0,
+            max_seconds: 5.0,
+        }],
+    )
+    .unwrap();
+    engine.start(model, fast_config()).unwrap();
+    assert!(wait_for_state(
+        &engine,
+        MacroState::Running,
+        Duration::from_secs(1)
+    ));
+    std::thread::sleep(Duration::from_millis(25));
+    assert!(engine.stop("test stop"));
+    assert!(engine.wait_until_idle(Duration::from_secs(3)));
+    assert_eq!(engine.state(), MacroState::Stopped);
+    let result = engine.snapshot().last_result.unwrap();
+    assert_eq!(result.status, RunStatus::Stopped);
+    assert_eq!(result.failure_category.as_deref(), Some("user_stop"));
+    assert_eq!(result.attempted_actions, 1);
+    assert_eq!(result.completed_actions, 0);
+    assert_eq!(result.cancelled_actions, 1);
+    assert_eq!(result.failed_actions, 0);
+    engine.shutdown();
+}
+
+#[test]
+fn timeout_stop_is_cancelled_and_never_completed() {
+    let engine = MacroEngine::new(
+        Arc::new(RecordingBackend::new()),
+        Arc::new(ScriptedProvider::default()),
+    );
+    let model = Macro::create(
+        "Missing image",
+        "",
+        1,
+        vec![Action::ImageCondition {
+            template: "bite.png".into(),
+            threshold: 0.8,
+            timeout_seconds: 0.02,
+            on_found: OnFound::Continue,
+            on_not_found: OnNotFound::Stop,
+        }],
+    )
+    .unwrap();
+    engine.start(model, fast_config()).unwrap();
+    assert!(engine.wait_until_idle(Duration::from_secs(3)));
+    assert_eq!(engine.state(), MacroState::Cancelled);
+    let snapshot = engine.snapshot();
+    let result = snapshot.last_result.unwrap();
+    assert_eq!(result.status, RunStatus::Cancelled);
+    assert_eq!(
+        result.failure_category.as_deref(),
+        Some("detection_condition_not_met")
+    );
+    assert!(result.reason.contains("not found"));
+    assert_eq!(result.attempted_actions, 1);
+    assert_eq!(result.completed_actions, 1, "the condition check completed");
+    assert_eq!(result.cancelled_actions, 0);
+    assert_eq!(
+        snapshot.failure_category.as_deref(),
+        Some("detection_condition_not_met")
+    );
+    engine.shutdown();
+}
+
+#[test]
+fn skip_next_reports_the_skipped_action_without_counting_it_as_executed() {
+    let engine = MacroEngine::new(
+        Arc::new(RecordingBackend::new()),
+        Arc::new(ScriptedProvider::default()),
+    );
+    let model = Macro::create(
+        "Skip next",
+        "",
+        1,
+        vec![
+            Action::ImageCondition {
+                template: "bite.png".into(),
+                threshold: 0.8,
+                timeout_seconds: 0.02,
+                on_found: OnFound::Continue,
+                on_not_found: OnNotFound::SkipNext,
+            },
+            Action::Wait {
+                min_seconds: 5.0,
+                max_seconds: 5.0,
+            },
+            Action::Stop,
+        ],
+    )
+    .unwrap();
+    engine.start(model, fast_config()).unwrap();
+    assert!(engine.wait_until_idle(Duration::from_secs(3)));
+    let result = engine.snapshot().last_result.unwrap();
+    assert_eq!(result.status, RunStatus::Completed);
+    assert_eq!(result.attempted_actions, 2, "condition + stop only");
+    assert_eq!(result.completed_actions, 2);
+    assert_eq!(result.skipped_actions, 1);
+    assert_eq!(
+        result.attempted_actions,
+        result.completed_actions + result.failed_actions + result.cancelled_actions
+    );
+    engine.shutdown();
+}
+
+#[test]
+fn bounded_recovery_succeeds_after_transient_failure() {
+    let backend = Arc::new(FlakyBackend::new(1));
+    let engine = MacroEngine::new(backend.clone(), Arc::new(ScriptedProvider::default()));
+    engine.start_plan(recovery_plan(2), fast_config()).unwrap();
+    assert!(engine.wait_until_idle(Duration::from_secs(3)));
+    assert_eq!(engine.state(), MacroState::Completed);
+    let snapshot = engine.snapshot();
+    let result = snapshot.last_result.unwrap();
+    assert_eq!(result.status, RunStatus::Completed);
+    assert_eq!(result.recovery_attempts, 1);
+    assert_eq!(result.recovery_successes, 1);
+    assert_eq!(result.failed_actions, 0);
+    assert_eq!(result.attempted_actions, 2);
+    assert_eq!(result.completed_actions, 2);
+    assert_eq!(snapshot.recovery_events.len(), 2);
+    assert!(snapshot.recovery_events.last().unwrap().success);
+    let events = engine.drain_events();
+    assert!(events
+        .iter()
+        .any(|e| matches!(e, macro_engine::EngineEvent::Recovery { success: true, .. })));
+    engine.shutdown();
+}
+
+#[test]
+fn bounded_recovery_stops_after_the_limit_and_fails() {
+    let engine = MacroEngine::new(
+        Arc::new(FailingBackend),
+        Arc::new(ScriptedProvider::default()),
+    );
+    engine.start_plan(recovery_plan(2), fast_config()).unwrap();
+    assert!(engine.wait_until_idle(Duration::from_secs(3)));
+    assert_eq!(engine.state(), MacroState::Failed);
+    let snapshot = engine.snapshot();
+    let result = snapshot.last_result.unwrap();
+    assert_eq!(result.status, RunStatus::Failed);
+    assert_eq!(result.failure_category.as_deref(), Some("input_error"));
+    assert_eq!(result.recovery_attempts, 2, "exactly the configured limit");
+    assert_eq!(result.recovery_successes, 0);
+    assert_eq!(result.attempted_actions, 1);
+    assert_eq!(result.failed_actions, 1);
+    assert_eq!(result.completed_actions, 0);
+    assert_eq!(snapshot.failed_node_id.as_deref(), Some("n1"));
+    assert!(result.reason.contains("Input failed"));
+    engine.shutdown();
+}
+
+#[test]
+fn unsupported_plan_action_fails_explicitly() {
+    let engine = MacroEngine::new(
+        Arc::new(RecordingBackend::new()),
+        Arc::new(ScriptedProvider::default()),
+    );
+    let plan = CompiledPlan {
+        schema: PLAN_SCHEMA.into(),
+        macro_id: "unsupported".into(),
+        macro_name: "Unsupported".into(),
+        repeat_count: 1,
+        entry: 0,
+        repeat_slots: 0,
+        instructions: vec![Instruction {
+            source: Some(SourceRef {
+                node_id: Some("legacy-node".into()),
+                action_index: None,
+                label: "Legacy unknown action".into(),
+            }),
+            op: Op::Unsupported {
+                kind: "teleport".into(),
+                reason: "no native implementation".into(),
+            },
+            next: 1,
+        }],
+    };
+    engine.start_plan(plan, fast_config()).unwrap();
+    assert!(engine.wait_until_idle(Duration::from_secs(3)));
+    assert_eq!(engine.state(), MacroState::Failed);
+    let snapshot = engine.snapshot();
+    let result = snapshot.last_result.unwrap();
+    assert_eq!(result.status, RunStatus::Failed);
+    assert_eq!(
+        result.failure_category.as_deref(),
+        Some("unsupported_action")
+    );
+    assert_eq!(result.failed_actions, 1);
+    assert_eq!(result.completed_actions, 0);
+    assert!(snapshot
+        .last_error
+        .as_deref()
+        .unwrap_or("")
+        .contains("Unsupported action 'teleport'"));
+    engine.shutdown();
+}
+
+#[test]
+fn unknown_legacy_action_type_is_rejected_at_validation() {
+    let value = serde_json::json!({
+        "name": "Bad macro",
+        "actions": [{"type": "teleport", "params": {}}]
+    });
+    let error = Macro::from_value(value).unwrap_err().to_string();
+    assert!(error.contains("unknown action type 'teleport'"), "{error}");
 }

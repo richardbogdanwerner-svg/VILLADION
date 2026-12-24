@@ -6,6 +6,7 @@ pub use automation_controller as automation;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use input_manager::{InputBackend, InputError, InputResult, RecordingBackend};
 use macro_engine::{Action, KeyMode, Macro};
 use vision_engine::{now_unix_ms, DetectionProvider, DetectionResult, StrategyKind};
 
@@ -99,6 +100,70 @@ impl DetectionProvider for ScriptedProvider {
         result.error = template_result.error.or(color_result.error);
         result.detail = "scripted fused".into();
         result
+    }
+}
+
+/// Backend that fails the first `failures_remaining` input calls, then records
+/// events like `RecordingBackend`. Used for bounded recovery tests.
+pub struct FlakyBackend {
+    failures_remaining: AtomicU64,
+    inner: RecordingBackend,
+}
+
+impl FlakyBackend {
+    pub fn new(failures: u64) -> Self {
+        Self {
+            failures_remaining: AtomicU64::new(failures),
+            inner: RecordingBackend::new(),
+        }
+    }
+
+    pub fn events(&self) -> Vec<input_manager::InputEvent> {
+        self.inner.events()
+    }
+
+    fn fail_if_needed(&self) -> InputResult<()> {
+        let remaining = self.failures_remaining.load(Ordering::SeqCst);
+        if remaining > 0 {
+            self.failures_remaining.fetch_sub(1, Ordering::SeqCst);
+            Err(InputError::Backend("simulated transient failure".into()))
+        } else {
+            Ok(())
+        }
+    }
+}
+
+impl InputBackend for FlakyBackend {
+    fn key_down(&self, key: &str) -> InputResult<()> {
+        self.fail_if_needed()?;
+        self.inner.key_down(key)
+    }
+    fn key_up(&self, key: &str) -> InputResult<()> {
+        self.fail_if_needed()?;
+        self.inner.key_up(key)
+    }
+    fn key_tap(&self, key: &str) -> InputResult<()> {
+        self.fail_if_needed()?;
+        self.inner.key_tap(key)
+    }
+    fn mouse_down(&self, button: &str) -> InputResult<()> {
+        self.fail_if_needed()?;
+        self.inner.mouse_down(button)
+    }
+    fn mouse_up(&self, button: &str) -> InputResult<()> {
+        self.fail_if_needed()?;
+        self.inner.mouse_up(button)
+    }
+    fn mouse_click(&self, button: &str, clicks: u32) -> InputResult<()> {
+        self.fail_if_needed()?;
+        self.inner.mouse_click(button, clicks)
+    }
+    fn mouse_move(&self, x: i32, y: i32) -> InputResult<()> {
+        self.fail_if_needed()?;
+        self.inner.mouse_move(x, y)
+    }
+    fn name(&self) -> &str {
+        "flaky"
     }
 }
 

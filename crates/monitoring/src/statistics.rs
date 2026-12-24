@@ -25,6 +25,22 @@ pub struct RunRecord {
     pub errors: u64,
     pub duration_seconds: f64,
     pub finished_at_unix: u64,
+    #[serde(default)]
+    pub attempted_actions: u64,
+    #[serde(default)]
+    pub completed_actions: u64,
+    #[serde(default)]
+    pub failed_actions: u64,
+    #[serde(default)]
+    pub skipped_actions: u64,
+    #[serde(default)]
+    pub cancelled_actions: u64,
+    #[serde(default)]
+    pub failure_category: Option<String>,
+    #[serde(default)]
+    pub recovery_attempts: u64,
+    #[serde(default)]
+    pub recovery_successes: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -33,8 +49,15 @@ pub struct StatsSummary {
     pub completed: usize,
     pub stopped: usize,
     pub emergency_stopped: usize,
+    pub cancelled: usize,
     pub failed: usize,
     pub total_actions: u64,
+    pub total_attempted_actions: u64,
+    pub total_skipped_actions: u64,
+    pub total_failed_actions: u64,
+    pub total_cancelled_actions: u64,
+    pub total_recovery_attempts: u64,
+    pub total_recovery_successes: u64,
     pub total_errors: u64,
     pub total_duration_seconds: f64,
     pub average_duration_seconds: f64,
@@ -121,6 +144,14 @@ impl StatisticsStore {
                 errors: result.errors,
                 duration_seconds: result.elapsed_seconds,
                 finished_at_unix,
+                attempted_actions: result.attempted_actions,
+                completed_actions: result.completed_actions,
+                failed_actions: result.failed_actions,
+                skipped_actions: result.skipped_actions,
+                cancelled_actions: result.cancelled_actions,
+                failure_category: result.failure_category.clone(),
+                recovery_attempts: result.recovery_attempts,
+                recovery_successes: result.recovery_successes,
             };
             inner.runs.push(record.clone());
             if inner.runs.len() > MAX_RECORDS {
@@ -153,8 +184,15 @@ impl StatisticsStore {
             completed: count(RunStatus::Completed),
             stopped: count(RunStatus::Stopped),
             emergency_stopped: count(RunStatus::EmergencyStopped),
+            cancelled: count(RunStatus::Cancelled),
             failed: count(RunStatus::Failed),
             total_actions: runs.iter().map(|r| r.actions_executed).sum(),
+            total_attempted_actions: runs.iter().map(|r| r.attempted_actions).sum(),
+            total_skipped_actions: runs.iter().map(|r| r.skipped_actions).sum(),
+            total_failed_actions: runs.iter().map(|r| r.failed_actions).sum(),
+            total_cancelled_actions: runs.iter().map(|r| r.cancelled_actions).sum(),
+            total_recovery_attempts: runs.iter().map(|r| r.recovery_attempts).sum(),
+            total_recovery_successes: runs.iter().map(|r| r.recovery_successes).sum(),
             total_errors: runs.iter().map(|r| r.errors).sum(),
             total_duration_seconds: total_duration,
             average_duration_seconds: if runs.is_empty() {
@@ -197,6 +235,14 @@ mod tests {
             actions_executed: 8,
             errors: 0,
             elapsed_seconds: duration,
+            attempted_actions: 8,
+            completed_actions: 8,
+            failed_actions: 0,
+            skipped_actions: 0,
+            cancelled_actions: 0,
+            failure_category: None,
+            recovery_attempts: 0,
+            recovery_successes: 0,
         }
     }
 
@@ -210,7 +256,10 @@ mod tests {
         assert_eq!(summary.total_runs, 2);
         assert_eq!(summary.completed, 1);
         assert_eq!(summary.stopped, 1);
+        assert_eq!(summary.cancelled, 0);
         assert_eq!(summary.total_actions, 16);
+        assert_eq!(summary.total_attempted_actions, 16);
+        assert_eq!(summary.total_skipped_actions, 0);
         assert!((summary.average_duration_seconds - 3.0).abs() < 1e-9);
 
         let reopened = StatisticsStore::open(&path);

@@ -2125,6 +2125,7 @@ pub fn statistics_page(app: &mut VilladionApp, ui: &mut egui::Ui) {
             stat_box(ui, colors, "Total runs", &summary.total_runs.to_string());
             stat_box(ui, colors, "Completed", &summary.completed.to_string());
             stat_box(ui, colors, "Stopped", &summary.stopped.to_string());
+            stat_box(ui, colors, "Cancelled", &summary.cancelled.to_string());
             stat_box(
                 ui,
                 colors,
@@ -2137,6 +2138,18 @@ pub fn statistics_page(app: &mut VilladionApp, ui: &mut egui::Ui) {
                 colors,
                 "Total actions",
                 &summary.total_actions.to_string(),
+            );
+            stat_box(
+                ui,
+                colors,
+                "Skipped actions",
+                &summary.total_skipped_actions.to_string(),
+            );
+            stat_box(
+                ui,
+                colors,
+                "Recovery attempts",
+                &summary.total_recovery_attempts.to_string(),
             );
             stat_box(
                 ui,
@@ -2209,7 +2222,7 @@ pub fn statistics_page(app: &mut VilladionApp, ui: &mut egui::Ui) {
             return;
         }
         egui::Grid::new("history_grid")
-            .num_columns(6)
+            .num_columns(7)
             .striped(true)
             .spacing([14.0, 4.0])
             .show(ui, |ui| {
@@ -2217,6 +2230,7 @@ pub fn statistics_page(app: &mut VilladionApp, ui: &mut egui::Ui) {
                 ui.label(RichText::new("Status").strong());
                 ui.label(RichText::new("Cycles").strong());
                 ui.label(RichText::new("Actions").strong());
+                ui.label(RichText::new("Skipped").strong());
                 ui.label(RichText::new("Duration").strong());
                 ui.label(RichText::new("Reason").strong());
                 ui.end_row();
@@ -2224,12 +2238,14 @@ pub fn statistics_page(app: &mut VilladionApp, ui: &mut egui::Ui) {
                     ui.label(&record.macro_name);
                     let color = match record.status {
                         macro_engine::RunStatus::Completed => colors.success,
-                        macro_engine::RunStatus::Failed => colors.danger,
+                        macro_engine::RunStatus::Failed
+                        | macro_engine::RunStatus::EmergencyStopped => colors.danger,
                         _ => colors.warning,
                     };
                     ui.colored_label(color, format!("{:?}", record.status));
                     ui.label(record.cycles.to_string());
                     ui.label(record.actions_executed.to_string());
+                    ui.label(record.skipped_actions.to_string());
                     ui.label(format!("{:.1} s", record.duration_seconds));
                     ui.label(&record.reason);
                     ui.end_row();

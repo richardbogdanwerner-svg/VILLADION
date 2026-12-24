@@ -35,6 +35,12 @@ pub struct MetricsSnapshot {
     // --- Macro reliability monitor (all values come from the engine) ---
     pub completed_actions: u64,
     pub failed_actions: u64,
+    pub skipped_actions: u64,
+    pub cancelled_actions: u64,
+    pub attempted_actions: u64,
+    pub failure_category: Option<String>,
+    pub recovery_attempts: u64,
+    pub recovery_successes: u64,
     pub average_action_duration_ms: f64,
     pub last_requested_delay_ms: Option<f64>,
     pub last_actual_delay_ms: Option<f64>,
@@ -143,6 +149,12 @@ impl MetricsHub {
             .to_string(),
             completed_actions: engine.completed_actions,
             failed_actions: engine.failed_actions,
+            skipped_actions: engine.skipped_actions,
+            cancelled_actions: engine.cancelled_actions,
+            attempted_actions: engine.attempted_actions,
+            failure_category: engine.failure_category.clone(),
+            recovery_attempts: engine.recovery_attempts,
+            recovery_successes: engine.recovery_successes,
             average_action_duration_ms: engine.average_action_duration_ms,
             last_requested_delay_ms: engine
                 .last_action_timing
@@ -222,6 +234,7 @@ mod tests {
             last_action_timing: Some(macro_engine::ActionTiming {
                 action_index: 2,
                 action_label: "Wait - 0.10-0.10 s".into(),
+                node_id: None,
                 requested_delay_ms: Some(100.0),
                 actual_delay_ms: Some(104.0),
                 execution_ms: 104.1,
@@ -263,6 +276,8 @@ mod tests {
         assert_eq!(metrics.frames_captured, 100);
         assert_eq!(metrics.completed_actions, 7);
         assert_eq!(metrics.failed_actions, 1);
+        assert_eq!(metrics.skipped_actions, 0);
+        assert_eq!(metrics.attempted_actions, 0);
         assert_eq!(metrics.average_action_duration_ms, 12.5);
         assert_eq!(metrics.last_requested_delay_ms, Some(100.0));
         assert_eq!(metrics.last_actual_delay_ms, Some(104.0));

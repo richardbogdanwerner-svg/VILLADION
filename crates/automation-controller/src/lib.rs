@@ -109,6 +109,16 @@ impl AutomationCore {
             .map_err(|err| err.to_string())
     }
 
+    /// Start a validated compiled plan (used by the Macro Studio preview).
+    pub fn start_plan(&self, plan: macro_engine::CompiledPlan) -> Result<(), String> {
+        if self.settings().startup.backup_on_launch {
+            let _ = self.config.auto_backup("pre_run");
+        }
+        self.engine
+            .start_plan(plan, self.runtime_config())
+            .map_err(|err| err.to_string())
+    }
+
     pub fn pause(&self) -> bool {
         self.engine.pause()
     }

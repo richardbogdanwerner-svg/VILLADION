@@ -4,6 +4,7 @@
 //! example files and the legacy Python macros. New color tracking actions use
 //! the same `{type, params}` shape.
 
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 use villadion_core::utc_now_iso;
 
@@ -26,7 +27,8 @@ pub const ACTION_TYPES: [&str; 11] = [
 pub const MOUSE_BUTTONS: [&str; 3] = ["left", "right", "middle"];
 pub const MAX_ACTIONS: usize = 200;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum KeyMode {
     Tap,
     Hold,

@@ -15,6 +15,7 @@ path = "src/lib.rs"
 villadion-core = { path = "../villadion-core" }
 villadion-vision-engine = { path = "../vision-engine" }
 villadion-input-manager = { path = "../input-manager" }
+villadion-events = { path = "../events" }
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

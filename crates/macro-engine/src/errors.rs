@@ -19,6 +19,8 @@ pub enum MacroError {
     Io(String),
     #[error("macro JSON error: {0}")]
     Json(String),
+    #[error("invalid compiled plan: {0}")]
+    Plan(String),
 }
 
 pub type MacroResult<T> = std::result::Result<T, MacroError>;
