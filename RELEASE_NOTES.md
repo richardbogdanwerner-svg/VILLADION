@@ -21,6 +21,11 @@
 - Checks on Linux (rustc 1.100.1): `cargo test --workspace` passed 164 tests,
   0 failed; `cargo clippy --workspace --all-targets --all-features -- -D
   warnings` passed; `cargo fmt --all` applied.
+- Phase 2.1: repaired the legacy custom-macro execution runner: 22 real
+  actions, explicit unsupported errors for 21 unconnected vision/statistics
+  actions, bounded timeouts, cancellation with worker join, loop limits, and
+  attempt/success/fail/skip/cancel accounting. See
+  `docs/V4_0_0_PHASE2_1_CUSTOM_MACRO_ENGINE.md`.
 - Not verified: GUI was not opened (headless VM); Windows build, native
   Windows input/capture/hotkeys and an installer were not verified.
 

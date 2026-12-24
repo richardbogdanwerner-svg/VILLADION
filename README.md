@@ -69,7 +69,7 @@ crates/
   macro-studio                 workflow graph model, validation, editor state, project store
   macro-compiler               workflow graph to validated engine plan compiler
   events                       bounded event bus used by the engine
-  custom-macro                 legacy custom-macro prototype with honest limited runner
+  custom-macro                 legacy custom-macro prototype with bounded honest runner (22 implemented actions, 21 explicit unsupported)
   input-manager                input backend trait, recording/failing backends, rate limiting
   hotkey-manager               hotkey actions, registry, local test listener
   monitoring                   metrics hub, run history, statistics store

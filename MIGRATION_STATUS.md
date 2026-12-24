@@ -32,7 +32,7 @@ The full application is implemented as a native Rust Cargo workspace: 16 library
 - Phase 1: version 4.0.0, bounded event bus, `StorageLayout`, workflows folder.
 - Phase 2: plan-based macro VM, `STOPPED`/`CANCELLED`, honest action accounting, bounded recovery, unsupported-action errors, node events. See `docs/V4_0_0_MACRO_ENGINE.md`.
 - Phase 3: workflow graph model/editor/validation/store, compiler to `CompiledPlan`, rebuilt Macro Studio 2.0 page using the real engine. See `docs/V4_0_0_MACRO_STUDIO.md`.
-- Legacy custom-macro crate: honest limited runner (Wait and LogMessage only; unsupported actions fail explicitly).
+- Legacy custom-macro crate (Phase 2.1): repaired bounded runner with 22 implemented actions, explicit unsupported errors for 21 vision/statistics/block-marker actions, cancellation, timeout, loop limits and full attempt/success/fail/skip/cancel accounting. See `docs/V4_0_0_PHASE2_1_CUSTOM_MACRO_ENGINE.md`.
 
 ## V3 delta on this branch
 

@@ -39,7 +39,7 @@ engine nor the core crates depend on the studio crates or the GUI.
 - `events`: bounded `EventBus<T>` ring with drop-oldest and counters.
 - `macro-studio`: versioned workflow graph (`villadion-workflow/v1`), validation, editor state (selection, clipboard, groups, search, undo/redo, viewport) and atomic project store.
 - `macro-compiler`: validates a workflow and compiles it to a `CompiledPlan` with resolved targets.
-- `custom-macro`: legacy prototype definition, validation and honest limited runner (Wait and LogMessage only).
+- `custom-macro`: legacy prototype definition, validation and bounded honest runner (implemented basic/conditional/loop/execution actions; vision and statistics actions fail explicitly; see `docs/V4_0_0_PHASE2_1_CUSTOM_MACRO_ENGINE.md`).
 - `input-manager`: `InputBackend` trait, `RecordingBackend` (tests), `FailingBackend` (verifies error paths), `FocusValidator`, `InputStateManager` (tracks held inputs, releases all on pause/stop/error).
 - `hotkey-manager`: `HotkeyAction` (emergency_stop, stop_macro, pause_resume), `HotkeyRegistry` (validation, conflict detection), `LocalListener` (test injection), `HotkeyManager` background thread.
 - `monitoring`: `MetricsHub` / `MetricsSnapshot` (real counters: fps, frame age, dropped frames, processing time, detection success, plus the macro reliability monitor: completed/failed actions, average action duration, requested vs actual delay, timing deviation, missed deadlines, cancellation status, last error), `StatisticsStore` (`RunRecord`, `StatsSummary`, `stats.json`).
