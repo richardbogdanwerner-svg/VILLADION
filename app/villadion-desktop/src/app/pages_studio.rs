@@ -720,6 +720,7 @@ fn execution_panel(app: &mut VilladionApp, ui: &mut egui::Ui, colors: Palette) {
                 RunStatus::Failed => "Failed",
                 RunStatus::Stopped => "Stopped",
                 RunStatus::Cancelled => "Cancelled",
+                RunStatus::TimedOut => "Timed out",
                 RunStatus::EmergencyStopped => "Emergency stopped",
             };
             ui.label(

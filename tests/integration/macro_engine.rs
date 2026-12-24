@@ -866,3 +866,92 @@ fn unknown_legacy_action_type_is_rejected_at_validation() {
     let error = Macro::from_value(value).unwrap_err().to_string();
     assert!(error.contains("unknown action type 'teleport'"), "{error}");
 }
+
+#[test]
+fn overall_timeout_stops_a_long_running_macro() {
+    let backend = Arc::new(RecordingBackend::new());
+    let engine = MacroEngine::new(backend, Arc::new(ScriptedProvider::default()));
+    let model = Macro::create(
+        "Long wait",
+        "",
+        1,
+        vec![Action::Wait {
+            min_seconds: 5.0,
+            max_seconds: 5.0,
+        }],
+    )
+    .unwrap();
+
+    let started = Instant::now();
+    engine
+        .start_with_timeout(model, fast_config(), Some(Duration::from_millis(50)))
+        .unwrap();
+    assert!(engine.wait_until_idle(Duration::from_secs(3)));
+    assert!(started.elapsed() < Duration::from_secs(2));
+
+    let snapshot = engine.snapshot();
+    assert_eq!(snapshot.state, MacroState::Cancelled);
+    let result = snapshot.last_result.expect("run result");
+    assert_eq!(result.status, RunStatus::TimedOut);
+    assert_eq!(result.failure_category.as_deref(), Some("timeout"));
+    assert_eq!(result.cancelled_actions, 1);
+}
+
+#[test]
+fn overall_timeout_can_be_passed_through_execution_options() {
+    let backend = Arc::new(RecordingBackend::new());
+    let engine = MacroEngine::new(backend, Arc::new(ScriptedProvider::default()));
+    let model = Macro::create(
+        "Long wait",
+        "",
+        1,
+        vec![Action::Wait {
+            min_seconds: 5.0,
+            max_seconds: 5.0,
+        }],
+    )
+    .unwrap();
+
+    engine
+        .start_with_options(
+            model,
+            fast_config(),
+            macro_engine::ExecutionOptions {
+                overall_timeout: Some(Duration::from_millis(50)),
+            },
+        )
+        .unwrap();
+    assert!(engine.wait_until_idle(Duration::from_secs(3)));
+    assert_eq!(
+        engine.snapshot().last_result.unwrap().status,
+        RunStatus::TimedOut
+    );
+}
+
+#[test]
+fn invalid_overall_timeout_is_rejected() {
+    let backend = Arc::new(RecordingBackend::new());
+    let engine = MacroEngine::new(backend, Arc::new(ScriptedProvider::default()));
+    let model = quick_macro("Quick", 1);
+
+    let zero = engine.start_with_timeout(model.clone(), fast_config(), Some(Duration::ZERO));
+    assert!(zero.is_err());
+    assert!(zero.unwrap_err().to_string().contains("greater than zero"));
+
+    let too_long = engine.start_with_timeout(model, fast_config(), Some(Duration::from_secs(3601)));
+    assert!(too_long.is_err());
+    assert!(too_long.unwrap_err().to_string().contains("at most 3600"));
+}
+
+#[test]
+fn macro_without_timeout_behaves_as_before() {
+    let backend = Arc::new(RecordingBackend::new());
+    let engine = MacroEngine::new(backend, Arc::new(ScriptedProvider::default()));
+    let model = quick_macro("Quick", 1);
+    engine.start(model, fast_config()).unwrap();
+    assert!(engine.wait_until_idle(Duration::from_secs(3)));
+    assert_eq!(
+        engine.snapshot().last_result.unwrap().status,
+        RunStatus::Completed
+    );
+}

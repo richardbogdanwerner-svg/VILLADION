@@ -9,8 +9,8 @@ pub mod repository;
 pub mod state;
 
 pub use engine::{
-    ActionTiming, EngineEvent, EngineSnapshot, MacroEngine, RecoveryEvent, RunResult, RunStatus,
-    RuntimeConfig,
+    ActionTiming, EngineEvent, EngineSnapshot, ExecutionOptions, MacroEngine, RecoveryEvent,
+    RunResult, RunStatus, RuntimeConfig,
 };
 pub use errors::{MacroError, MacroResult};
 pub use model::{

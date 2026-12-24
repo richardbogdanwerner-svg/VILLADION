@@ -111,12 +111,29 @@ impl AutomationCore {
 
     /// Start a validated compiled plan (used by the Macro Studio preview).
     pub fn start_plan(&self, plan: macro_engine::CompiledPlan) -> Result<(), String> {
+        self.start_plan_with_timeout(plan, None)
+    }
+
+    /// Start a validated compiled plan with an optional overall timeout.
+    pub fn start_plan_with_timeout(
+        &self,
+        plan: macro_engine::CompiledPlan,
+        timeout: Option<std::time::Duration>,
+    ) -> Result<(), String> {
         if self.settings().startup.backup_on_launch {
             let _ = self.config.auto_backup("pre_run");
         }
         self.engine
-            .start_plan(plan, self.runtime_config())
+            .start_plan_with_timeout(plan, self.runtime_config(), timeout)
             .map_err(|err| err.to_string())
+    }
+
+    pub fn start_plan_with_options(
+        &self,
+        plan: macro_engine::CompiledPlan,
+        options: macro_engine::ExecutionOptions,
+    ) -> Result<(), String> {
+        self.start_plan_with_timeout(plan, options.overall_timeout)
     }
 
     pub fn pause(&self) -> bool {
@@ -345,6 +362,26 @@ impl AutomationController {
 
     pub fn core(&self) -> Arc<AutomationCore> {
         self.core.clone()
+    }
+
+    pub fn start_plan(&self, plan: macro_engine::CompiledPlan) -> Result<(), String> {
+        self.core.start_plan(plan)
+    }
+
+    pub fn start_plan_with_timeout(
+        &self,
+        plan: macro_engine::CompiledPlan,
+        timeout: Option<std::time::Duration>,
+    ) -> Result<(), String> {
+        self.core.start_plan_with_timeout(plan, timeout)
+    }
+
+    pub fn start_plan_with_options(
+        &self,
+        plan: macro_engine::CompiledPlan,
+        options: macro_engine::ExecutionOptions,
+    ) -> Result<(), String> {
+        self.core.start_plan_with_options(plan, options)
     }
 
     pub fn data_dir(&self) -> &std::path::Path {

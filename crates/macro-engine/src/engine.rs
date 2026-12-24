@@ -58,6 +58,7 @@ pub enum RunStatus {
     Cancelled,
     EmergencyStopped,
     Failed,
+    TimedOut,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -323,6 +324,8 @@ struct Inner {
     run_started: Option<Instant>,
     paused_at: Option<Instant>,
     paused_total: Duration,
+    overall_timeout: Option<Duration>,
+    timed_out: bool,
 }
 
 impl Inner {
@@ -337,6 +340,8 @@ impl Inner {
             run_started: None,
             paused_at: None,
             paused_total: Duration::ZERO,
+            overall_timeout: None,
+            timed_out: false,
         }
     }
 
@@ -400,6 +405,7 @@ enum RunEnd {
     Cancelled { category: String, reason: String },
     Emergency(String),
     Failed { category: String, reason: String },
+    TimedOut(String),
 }
 
 impl RunEnd {
@@ -410,6 +416,7 @@ impl RunEnd {
             RunEnd::Cancelled { .. } => RunStatus::Cancelled,
             RunEnd::Emergency(_) => RunStatus::EmergencyStopped,
             RunEnd::Failed { .. } => RunStatus::Failed,
+            RunEnd::TimedOut(_) => RunStatus::TimedOut,
         }
     }
 
@@ -420,6 +427,7 @@ impl RunEnd {
             RunStatus::Cancelled => MacroState::Cancelled,
             RunStatus::EmergencyStopped => MacroState::EmergencyStopped,
             RunStatus::Failed => MacroState::Failed,
+            RunStatus::TimedOut => MacroState::Cancelled,
         }
     }
 
@@ -428,7 +436,9 @@ impl RunEnd {
             RunEnd::Completed(reason) | RunEnd::Stopped(reason) | RunEnd::Emergency(reason) => {
                 reason.clone()
             }
-            RunEnd::Cancelled { reason, .. } | RunEnd::Failed { reason, .. } => reason.clone(),
+            RunEnd::Cancelled { reason, .. }
+            | RunEnd::Failed { reason, .. }
+            | RunEnd::TimedOut(reason) => reason.clone(),
         }
     }
 
@@ -439,6 +449,7 @@ impl RunEnd {
             RunEnd::Cancelled { category, .. } => Some(category.clone()),
             RunEnd::Emergency(_) => Some("emergency_stop".into()),
             RunEnd::Failed { category, .. } => Some(category.clone()),
+            RunEnd::TimedOut(_) => Some("timeout".into()),
         }
     }
 }
@@ -628,7 +639,13 @@ impl ExecCtx<'_> {
         if let Some(reason) = emergency_reason(self.shared) {
             RunEnd::Emergency(reason)
         } else {
-            RunEnd::Stopped(take_stop_reason(self.shared))
+            let timed_out = self.shared.lock().timed_out;
+            let reason = take_stop_reason(self.shared);
+            if timed_out {
+                RunEnd::TimedOut(reason)
+            } else {
+                RunEnd::Stopped(reason)
+            }
         }
     }
 
@@ -687,13 +704,28 @@ fn checkpoint(shared: &Shared) -> Check {
         if inner.stop_requested {
             return Check::Stop;
         }
+        if let Some(timeout) = inner.overall_timeout {
+            if inner.timed_out || run_elapsed_seconds(&inner) >= timeout.as_secs_f64() {
+                trigger_timeout(shared, &mut inner);
+                return Check::Stop;
+            }
+        }
         if inner.pause_requested {
             acknowledge_pause(shared, &mut inner);
             debug!("macro paused; worker waiting");
-            inner = shared
+            let wait_for = if let Some(timeout) = inner.overall_timeout {
+                let remaining = (timeout.as_secs_f64() - run_elapsed_seconds(&inner)).max(0.0);
+                Duration::from_secs_f64(remaining)
+                    .min(Duration::from_millis(20))
+                    .max(Duration::from_millis(1))
+            } else {
+                Duration::from_millis(20)
+            };
+            let (guard, _) = shared
                 .changed
-                .wait(inner)
+                .wait_timeout(inner, wait_for)
                 .unwrap_or_else(|poisoned| poisoned.into_inner());
+            inner = guard;
             continue;
         }
         return Check::Continue;
@@ -701,7 +733,21 @@ fn checkpoint(shared: &Shared) -> Check {
 }
 
 fn sleep_until(shared: &Shared, mut deadline: Instant, precision: Duration) -> Check {
+    let mut pause_started: Option<Instant> = None;
     loop {
+        // Overall timeout handling: a timed-out run stops even while sleeping.
+        {
+            let mut inner = shared.lock();
+            if inner.stop_requested {
+                return Check::Stop;
+            }
+            if let Some(timeout) = inner.overall_timeout {
+                if inner.timed_out || run_elapsed_seconds(&inner) >= timeout.as_secs_f64() {
+                    trigger_timeout(shared, &mut inner);
+                    return Check::Stop;
+                }
+            }
+        }
         // Pause handling: time spent paused does not consume the wait, so the
         // deadline moves forward by the pause duration.
         {
@@ -712,12 +758,32 @@ fn sleep_until(shared: &Shared, mut deadline: Instant, precision: Duration) -> C
                 }
                 if inner.pause_requested {
                     acknowledge_pause(shared, &mut inner);
-                    let paused_at = Instant::now();
-                    inner = shared
+                    if pause_started.is_none() {
+                        pause_started = inner.paused_at.or(Some(Instant::now()));
+                        if inner.paused_at.is_none() {
+                            inner.paused_at = pause_started;
+                        }
+                    }
+                    let pause_origin = pause_started.unwrap_or_else(Instant::now);
+                    let wait_for = if let Some(timeout) = inner.overall_timeout {
+                        let remaining =
+                            (timeout.as_secs_f64() - run_elapsed_seconds(&inner)).max(0.0);
+                        Duration::from_secs_f64(remaining)
+                            .min(Duration::from_millis(20))
+                            .max(Duration::from_millis(1))
+                    } else {
+                        Duration::from_millis(20)
+                    };
+                    let (guard, _) = shared
                         .changed
-                        .wait(inner)
+                        .wait_timeout(inner, wait_for)
                         .unwrap_or_else(|poisoned| poisoned.into_inner());
-                    deadline += paused_at.elapsed();
+                    let resumed = !guard.pause_requested;
+                    inner = guard;
+                    if resumed {
+                        deadline += pause_origin.elapsed();
+                        pause_started = None;
+                    }
                     continue;
                 }
                 break;
@@ -1407,9 +1473,15 @@ fn run_job(
             end = Some(RunEnd::Emergency(reason));
             break;
         }
+        if timeout_reached(shared) {
+            end = Some(RunEnd::TimedOut(take_stop_reason(shared)));
+            break;
+        }
         if checkpoint(shared) == Check::Stop {
             let stop = if let Some(reason) = emergency_reason(shared) {
                 RunEnd::Emergency(reason)
+            } else if shared.lock().timed_out {
+                RunEnd::TimedOut(take_stop_reason(shared))
             } else {
                 RunEnd::Stopped(take_stop_reason(shared))
             };
@@ -1442,6 +1514,10 @@ fn run_job(
         let mut idle_bookkeeping = 0usize;
 
         'cycle: loop {
+            if timeout_reached(shared) {
+                end = Some(RunEnd::TimedOut(take_stop_reason(shared)));
+                break 'outer;
+            }
             let Some(instruction) = plan.instructions.get(ip) else {
                 break 'cycle;
             };
@@ -1621,7 +1697,8 @@ fn run_job(
                             }
                             RunEnd::Stopped(_)
                             | RunEnd::Emergency(_)
-                            | RunEnd::Cancelled { .. } => {
+                            | RunEnd::Cancelled { .. }
+                            | RunEnd::TimedOut(_) => {
                                 ctx.cancelled_actions += 1;
                                 ctx.emit_node(src, "cancelled");
                             }
@@ -1690,6 +1767,59 @@ fn run_job(
         failed_node_id,
     };
     finish_run(shared, plan, end, cycle, &stats, input, backend, provider);
+}
+
+fn trigger_timeout(shared: &Shared, inner: &mut Inner) {
+    if inner.stop_requested {
+        // A manual or emergency stop already owns the final state. Do not let
+        // a late timeout overwrite it.
+        if inner.timed_out {
+            return;
+        }
+        // Only mark timeout when no other stop has claimed the run.
+        return;
+    }
+    inner.timed_out = true;
+    inner.stop_requested = true;
+    if inner.stop_reason.is_empty() {
+        inner.stop_reason = "Execution timed out".into();
+    }
+    inner.snapshot.cancellation_status = "timeout".into();
+    let state = inner.snapshot.state;
+    if state.is_active()
+        && state != MacroState::Stopping
+        && state.transition(MacroState::Stopping).is_ok()
+    {
+        inner.snapshot.state = MacroState::Stopping;
+        inner.snapshot.state_reason = "Execution timed out".into();
+        inner.push_event(EngineEvent::StateChanged {
+            state: MacroState::Stopping,
+            reason: "Execution timed out".into(),
+        });
+    }
+    shared.changed.notify_all();
+}
+
+fn run_elapsed_seconds(inner: &Inner) -> f64 {
+    inner
+        .run_started
+        .map(|started| {
+            Instant::now()
+                .saturating_duration_since(started)
+                .as_secs_f64()
+        })
+        .unwrap_or(0.0)
+}
+
+fn timeout_reached(shared: &Shared) -> bool {
+    let mut inner = shared.lock();
+    if let Some(timeout) = inner.overall_timeout {
+        if inner.timed_out || run_elapsed_seconds(&inner) >= timeout.as_secs_f64() {
+            trigger_timeout(shared, &mut inner);
+            return true;
+        }
+    }
+    false
 }
 
 fn emergency_reason(shared: &Shared) -> Option<String> {
@@ -1801,10 +1931,14 @@ fn finish_run(
         RunStatus::EmergencyStopped => "emergency stop",
         RunStatus::Stopped => "stop requested",
         RunStatus::Cancelled => "cancelled",
+        RunStatus::TimedOut => "timeout",
         RunStatus::Completed | RunStatus::Failed => "none",
     }
     .to_string();
-    if matches!(status, RunStatus::Failed | RunStatus::Cancelled) {
+    if matches!(
+        status,
+        RunStatus::Failed | RunStatus::Cancelled | RunStatus::TimedOut
+    ) {
         snapshot.last_error = Some(result.reason.clone());
     }
     snapshot.last_result = Some(result.clone());
@@ -1823,6 +1957,8 @@ fn finish_run(
     inner.run_started = None;
     inner.paused_at = None;
     inner.paused_total = Duration::ZERO;
+    inner.overall_timeout = None;
+    inner.timed_out = false;
     shared.changed.notify_all();
     info!(
         status = ?status,
@@ -1834,6 +1970,27 @@ fn finish_run(
         elapsed,
         "macro run finished"
     );
+}
+
+fn validate_overall_timeout(timeout: Duration) -> MacroResult<()> {
+    if timeout.is_zero() {
+        return Err(MacroError::Validation(
+            "overall timeout must be greater than zero".into(),
+        ));
+    }
+    if timeout > Duration::from_secs(3600) {
+        return Err(MacroError::Validation(
+            "overall timeout must be at most 3600 seconds".into(),
+        ));
+    }
+    Ok(())
+}
+
+/// Optional execution options for a single run.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ExecutionOptions {
+    /// Optional overall timeout for the whole run.
+    pub overall_timeout: Option<Duration>,
 }
 
 /// The macro engine. Cloning the handle is not needed; share it with `Arc`.
@@ -1858,13 +2015,37 @@ impl MacroEngine {
 
     /// Validate and compile a legacy macro, then start it.
     pub fn start(&self, macro_model: Macro, config: RuntimeConfig) -> MacroResult<()> {
+        self.start_with_timeout(macro_model, config, None)
+    }
+
+    /// Validate and compile a legacy macro, then start it with an optional
+    /// overall timeout.
+    pub fn start_with_timeout(
+        &self,
+        macro_model: Macro,
+        config: RuntimeConfig,
+        timeout: Option<Duration>,
+    ) -> MacroResult<()> {
         macro_model.validate()?;
         let plan = compile_macro(&macro_model)?;
-        self.start_plan(plan, config)
+        self.start_plan_with_timeout(plan, config, timeout)
     }
 
     /// Start an already compiled plan. The plan is validated first.
     pub fn start_plan(&self, plan: CompiledPlan, config: RuntimeConfig) -> MacroResult<()> {
+        self.start_plan_with_timeout(plan, config, None)
+    }
+
+    /// Start an already compiled plan with an optional overall timeout.
+    pub fn start_plan_with_timeout(
+        &self,
+        plan: CompiledPlan,
+        config: RuntimeConfig,
+        timeout: Option<Duration>,
+    ) -> MacroResult<()> {
+        if let Some(timeout) = timeout {
+            validate_overall_timeout(timeout)?;
+        }
         plan.validate()?;
         {
             let mut inner = self.shared.lock();
@@ -1879,6 +2060,8 @@ impl MacroEngine {
             inner.paused_at = None;
             inner.paused_total = Duration::ZERO;
             inner.run_started = Some(Instant::now());
+            inner.overall_timeout = timeout;
+            inner.timed_out = false;
             inner.snapshot.macro_id = Some(plan.macro_id.clone());
             inner.snapshot.completed_actions = 0;
             inner.snapshot.attempted_actions = 0;
@@ -1910,6 +2093,8 @@ impl MacroEngine {
             if let Err(err) = inner.snapshot.state.transition(MacroState::Starting) {
                 // Restore timers; state is unchanged.
                 inner.run_started = None;
+                inner.overall_timeout = None;
+                inner.timed_out = false;
                 return Err(err);
             }
             inner.snapshot.state = MacroState::Starting;
@@ -1930,6 +2115,8 @@ impl MacroEngine {
                 };
                 let mut inner = self.shared.lock();
                 inner.run_started = None;
+                inner.overall_timeout = None;
+                inner.timed_out = false;
                 if inner.snapshot.state.transition(MacroState::Failed).is_ok() {
                     inner.snapshot.state = MacroState::Failed;
                     inner.snapshot.state_reason = message.into();
@@ -1943,6 +2130,26 @@ impl MacroEngine {
                 Err(MacroError::Io(message.into()))
             }
         }
+    }
+
+    /// Start a compiled plan with execution options.
+    pub fn start_plan_with_options(
+        &self,
+        plan: CompiledPlan,
+        config: RuntimeConfig,
+        options: ExecutionOptions,
+    ) -> MacroResult<()> {
+        self.start_plan_with_timeout(plan, config, options.overall_timeout)
+    }
+
+    /// Validate and compile a legacy macro, then start it with options.
+    pub fn start_with_options(
+        &self,
+        macro_model: Macro,
+        config: RuntimeConfig,
+        options: ExecutionOptions,
+    ) -> MacroResult<()> {
+        self.start_with_timeout(macro_model, config, options.overall_timeout)
     }
 
     /// Request a pause. Returns false when the engine is not RUNNING.
@@ -2183,6 +2390,8 @@ fn spawn_worker(
                             inner.pause_requested = false;
                             inner.emergency = false;
                             inner.run_started = None;
+                            inner.overall_timeout = None;
+                            inner.timed_out = false;
                             shared.changed.notify_all();
                         }
                     }
