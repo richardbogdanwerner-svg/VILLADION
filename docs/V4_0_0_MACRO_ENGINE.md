@@ -121,6 +121,10 @@ and `LogMessage`; any other action returns a `failed` report with
 `Unsupported action '<kind>' at position N` and is not counted as executed.
 `MacroMetadata::now_iso` now uses the real UTC clock.
 
+The legacy `villadion-custom-macro` crate is isolated from this engine. It is
+not imported by the desktop app, and its runner is documented in
+`docs/V4_0_0_PHASE2_2_LEGACY_ENGINE_ISOLATION.md`.
+
 ## Tests added in Phase 2
 
 `tests/integration/macro_engine.rs` adds: user stop ends `STOPPED` and counts a
