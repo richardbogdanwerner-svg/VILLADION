@@ -23,6 +23,11 @@ VILLADION REBORN is one Cargo workspace. Every feature is implemented in Rust. T
 
 platform-windows implements input-manager, vision-engine frame source and
 hotkey-manager listener traits on Windows.
+
+`macro-studio` (graph, validation, editor state, project store) and
+`macro-compiler` (graph to `CompiledPlan`) are used by `app/villadion-desktop`.
+`macro-compiler` depends on `macro-studio` and `macro-engine`; neither the
+engine nor the core crates depend on the studio crates or the GUI.
 ```
 
 - `villadion-core`: error type, `Point`/`Rect`, `Frame`/`FrameSource`/`SyntheticSource`/`FailingSource`, atomic JSON read/write, data-folder resolution, UTC timestamps.
@@ -30,7 +35,11 @@ hotkey-manager listener traits on Windows.
 - `vision-engine`: `DetectionResult`, `StrategyKind`, `DetectionProvider` trait, `TemplateLibrary` with normalized cross-correlation (`match_template`, `detect_template`), `PixelTarget`/`detect_pixel`, `FrameBuffer` (bounded, latest-wins, counts stale frames), `CaptureThread`.
 - `color-tracking`: HSV conversion and `HueInterval` (wrap-around support), `ColorProfile` (JSON, validation, default intervals), segmentation (mask, morphology, connected components, `detect_blobs`), `Tracker` (persistent ids, lost/reacquire), `ProfileStore` (corrupt files moved to `*.json.corrupt`), `ColorTracker`.
 - `detection-fusion`: `FusionEngine` combines template, colour and tracker results from one fresh frame; weights, `min_confidence`, consistency check (IoU or centre tolerance), temporal confirmation (`confirm_frames`) and loss hysteresis (`loss_frames`); rejects frames older than `max_frame_age_ms`; keeps diagnostics and processing statistics.
-- `macro-engine`: `MacroState` with validated transitions (IDLE, STARTING, RUNNING, PAUSING, PAUSED, STOPPING, COMPLETED, FAILED, EMERGENCY_STOPPED), `Action` enum with legacy JSON compatibility plus V3 detection/colour/tracking actions, `ActionTiming` (requested vs actual delay, execution time, scheduling overhead, missed deadline), `Macro::validate`, `MacroRepository` (JSON files, duplicate), `MacroEngine` worker thread with `RuntimeConfig` (input interval, cycle rate limit, poll interval, scheduling precision, fail-safe release), pause/resume/stop/emergency stop, event channel and snapshot.
+- `macro-engine`: `MacroState` with validated transitions (IDLE, STARTING, RUNNING, PAUSING, PAUSED, STOPPING, COMPLETED, STOPPED, CANCELLED, FAILED, EMERGENCY_STOPPED), legacy `Action` model and repository, validated `CompiledPlan` VM (`plan.rs`) with explicit targets, `ActionTiming`, honest attempt/completed/failed/skipped/cancelled accounting, stable failure categories, bounded recovery, `RecoveryEvent`, node-aware events on the bounded `villadion-events` bus, `MacroEngine` worker thread with bounded command channel, `RuntimeConfig`, pause/resume/stop/emergency stop and snapshot. See `docs/V4_0_0_MACRO_ENGINE.md`.
+- `events`: bounded `EventBus<T>` ring with drop-oldest and counters.
+- `macro-studio`: versioned workflow graph (`villadion-workflow/v1`), validation, editor state (selection, clipboard, groups, search, undo/redo, viewport) and atomic project store.
+- `macro-compiler`: validates a workflow and compiles it to a `CompiledPlan` with resolved targets.
+- `custom-macro`: legacy prototype definition, validation and honest limited runner (Wait and LogMessage only).
 - `input-manager`: `InputBackend` trait, `RecordingBackend` (tests), `FailingBackend` (verifies error paths), `FocusValidator`, `InputStateManager` (tracks held inputs, releases all on pause/stop/error).
 - `hotkey-manager`: `HotkeyAction` (emergency_stop, stop_macro, pause_resume), `HotkeyRegistry` (validation, conflict detection), `LocalListener` (test injection), `HotkeyManager` background thread.
 - `monitoring`: `MetricsHub` / `MetricsSnapshot` (real counters: fps, frame age, dropped frames, processing time, detection success, plus the macro reliability monitor: completed/failed actions, average action duration, requested vs actual delay, timing deviation, missed deadlines, cancellation status, last error), `StatisticsStore` (`RunRecord`, `StatsSummary`, `stats.json`).
@@ -42,7 +51,7 @@ hotkey-manager listener traits on Windows.
 
 | Thread | Owner | Purpose |
 | --- | --- | --- |
-| UI thread | `eframe` | Draws the six pages and diagnostic console; calls controller methods. |
+| UI thread | `eframe` | Draws the pages and diagnostic console; refreshes controller status each frame and calls controller methods. |
 | Capture thread | `vision-engine::CaptureThread` | Polls `FrameSource`, writes newest frame into `FrameBuffer`. |
 | Macro worker | `macro-engine::MacroEngine` | Executes actions, polls fusion detections, handles pause/stop events. |
 | Hotkey thread | `hotkey-manager::HotkeyManager` | Receives hotkey events from the platform listener and dispatches actions. |
@@ -55,14 +64,12 @@ Allowed transitions:
 
 ```
 IDLE              -> STARTING
-STARTING          -> RUNNING | STOPPING | COMPLETED | FAILED | EMERGENCY_STOPPED
-RUNNING           -> PAUSING | STOPPING | COMPLETED | FAILED | EMERGENCY_STOPPED
-PAUSING           -> PAUSED | RUNNING | STOPPING | COMPLETED | FAILED | EMERGENCY_STOPPED
-PAUSED            -> RUNNING | STOPPING | COMPLETED | FAILED | EMERGENCY_STOPPED
-STOPPING          -> COMPLETED | FAILED | EMERGENCY_STOPPED
-COMPLETED         -> STARTING
-FAILED            -> STARTING
-EMERGENCY_STOPPED -> STARTING
+STARTING          -> RUNNING | STOPPING | COMPLETED | STOPPED | CANCELLED | FAILED | EMERGENCY_STOPPED
+RUNNING           -> PAUSING | STOPPING | COMPLETED | STOPPED | CANCELLED | FAILED | EMERGENCY_STOPPED
+PAUSING           -> PAUSED | RUNNING | STOPPING | COMPLETED | STOPPED | CANCELLED | FAILED | EMERGENCY_STOPPED
+PAUSED            -> RUNNING | STOPPING | COMPLETED | STOPPED | CANCELLED | FAILED | EMERGENCY_STOPPED
+STOPPING          -> COMPLETED | STOPPED | CANCELLED | FAILED | EMERGENCY_STOPPED
+COMPLETED | STOPPED | CANCELLED | FAILED | EMERGENCY_STOPPED -> STARTING
 ```
 
 `MacroState::transition` rejects everything else. The engine starts in `IDLE`. `start` enters `STARTING`, the worker enters `RUNNING`, and every run ends in `COMPLETED`, `FAILED` or `EMERGENCY_STOPPED`. A new run is accepted from those three states. `pause()` moves `RUNNING -> PAUSING`; the worker sets `PAUSED` at the next safe checkpoint (it finishes the current action or wait slice first). `resume()` works from `PAUSED` or `PAUSING`. Emergency stop uses the same `STOPPING` cleanup path, then ends in `EMERGENCY_STOPPED`.
@@ -90,5 +97,7 @@ Fusion requires a template candidate or a colour candidate above `min_confidence
 - **Image Recognition**: live preview (original screenshot, colour mask, detection overlay) with eyedropper click, template library, colour profiles (create, edit, duplicate, delete, import/export JSON), fusion test against the current frame.
 - **Statistics**: summary cards, cycles by macro, recent sessions.
 - **Settings**: theme, hotkeys, automation, safety, logging, backups, diagnostic console.
+
+- **Macro Studio** (Macro Studio 2.0): workflow project list, node palette, search, groups, interactive canvas (pan/zoom/grid/minimap/connections), inspector, validation panel and execution preview on the native engine. See `docs/V4_0_0_MACRO_STUDIO.md`.
 
 Themes: Navy, Midnight, Graphite (all dark) and Light, defined in `app/villadion-desktop/src/theme.rs`.

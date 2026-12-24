@@ -4,7 +4,6 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use automation_controller::{AutomationController, ControllerStatus};
-use custom_macro as custom_macro_crate;
 use diagnostics::{LogEntry, LogQuery};
 use eframe::egui::{self, Color32, Context, RichText, Stroke};
 use macro_engine::{Macro, MacroRepository, MacroState};
@@ -14,7 +13,6 @@ use crate::pages::{self, FishingForm, NewActionForm, ProfileDraft};
 pub use crate::theme::{Palette, ThemeChoice};
 
 mod pages_studio;
-use pages_studio::{studio_pages, StudioPage};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Page {
@@ -53,7 +51,7 @@ impl Page {
             Page::ImageRecognition => "Image Recognition",
             Page::Statistics => "Statistics",
             Page::Settings => "Settings",
-            Page::CustomMacroStudio => "CUSTOM MACRO STUDIO",
+            Page::CustomMacroStudio => "Macro Studio",
         }
     }
 
@@ -70,37 +68,15 @@ impl Page {
     }
 
     pub fn from_label(label: &str) -> Page {
+        // Legacy labels from earlier releases map to the renamed studio page.
+        if matches!(label, "CUSTOM MACRO STUDIO" | "Custom Macro Studio") {
+            return Page::CustomMacroStudio;
+        }
         Page::ALL
             .iter()
             .copied()
             .find(|p| p.label() == label)
             .unwrap_or(Page::Dashboard)
-    }
-}
-
-impl StudioPage {
-    pub const ALL: [StudioPage; 8] = [
-        StudioPage::Library,
-        StudioPage::Editor,
-        StudioPage::ActionLibrary,
-        StudioPage::Variables,
-        StudioPage::Statistics,
-        StudioPage::ExecutionHistory,
-        StudioPage::Templates,
-        StudioPage::Validation,
-    ];
-
-    pub fn label(&self) -> &'static str {
-        match self {
-            StudioPage::Library => "Macro Library",
-            StudioPage::Editor => "Visual Editor",
-            StudioPage::ActionLibrary => "Action Library",
-            StudioPage::Variables => "Variables",
-            StudioPage::Statistics => "Statistics",
-            StudioPage::ExecutionHistory => "Execution History",
-            StudioPage::Templates => "Templates",
-            StudioPage::Validation => "Validation",
-        }
     }
 }
 
@@ -144,12 +120,6 @@ impl MacroDraft {
         };
         Macro::from_value(naive.to_value()).map_err(|err| err.to_string())
     }
-}
-
-#[derive(Clone)]
-pub struct CustomRunState {
-    pub status: String,
-    pub report: Option<custom_macro_crate::ExecutionReport>,
 }
 
 pub struct VilladionApp {
@@ -209,14 +179,19 @@ pub struct VilladionApp {
     pub settings_message: String,
     pub log_export_path: String,
 
-    // Custom Macro Studio
-    pub studio_page: StudioPage,
-
-    // Custom Macro Studio
-    pub custom_macros: Vec<custom_macro_crate::CustomMacro>,
-    pub selected_custom_macro: Option<String>,
-    pub custom_run: Option<std::sync::Arc<std::sync::Mutex<CustomRunState>>>,
-    pub custom_history: Option<std::sync::Arc<custom_macro_crate::ExecutionHistory>>,
+    // Macro Studio 2.0
+    pub studio_store: Option<macro_studio::WorkflowStore>,
+    pub studio_workflows: Vec<macro_studio::Workflow>,
+    pub studio_warnings: Vec<String>,
+    pub studio_editor: macro_studio::EditorState,
+    pub studio_status: String,
+    pub studio_import_path: String,
+    pub studio_export_path: String,
+    pub studio_group_name: String,
+    pub studio_compiled_len: Option<usize>,
+    pub studio_confirm_delete: bool,
+    pub studio_drag: Option<pages_studio::StudioDrag>,
+    pub studio_link: Option<(String, macro_studio::Port)>,
 }
 
 impl VilladionApp {
@@ -273,19 +248,26 @@ impl VilladionApp {
             settings_draft: settings,
             settings_message: String::new(),
             log_export_path: String::new(),
-            studio_page: StudioPage::Library,
-            custom_macros: Vec::new(),
-            selected_custom_macro: None,
-            custom_run: None,
-            custom_history: None,
+            studio_store: None,
+            studio_workflows: Vec::new(),
+            studio_warnings: Vec::new(),
+            studio_editor: macro_studio::EditorState::new(macro_studio::Workflow::new(
+                "New Workflow",
+            )),
+            studio_status: String::new(),
+            studio_import_path: String::new(),
+            studio_export_path: String::new(),
+            studio_group_name: "Group".into(),
+            studio_compiled_len: None,
+            studio_confirm_delete: false,
+            studio_drag: None,
+            studio_link: None,
         };
-        app.custom_history = Some(std::sync::Arc::new(
-            custom_macro_crate::ExecutionHistory::open(
-                app.controller.data_dir().join("custom-macro-history.json"),
-            ),
-        ));
         app.reload_macros();
-        app.reload_custom_macros();
+        app.reload_workflows();
+        if let Some(first) = app.studio_workflows.first().cloned() {
+            app.studio_editor = macro_studio::EditorState::new(first);
+        }
         if app.run_macro_id.is_none() {
             app.run_macro_id = app.macros.first().map(|m| m.id.clone());
         }
@@ -324,60 +306,22 @@ impl VilladionApp {
         }
     }
 
-    pub fn reload_custom_macros(&mut self) {
-        let dir = self.controller.data_dir().join("custom-macros");
-        let mut macros = Vec::new();
-        if let Ok(entries) = std::fs::read_dir(&dir) {
-            for entry in entries.flatten() {
-                let path = entry.path();
-                if path.extension().and_then(|s| s.to_str()) == Some("json") {
-                    if let Ok(text) = std::fs::read_to_string(&path) {
-                        if let Ok(m) =
-                            serde_json::from_str::<custom_macro_crate::CustomMacro>(&text)
-                        {
-                            macros.push(m);
-                        }
-                    }
-                }
+    /// Rescan the workflow project directory without touching the open editor.
+    pub fn reload_workflows(&mut self) {
+        let dir = self.controller.data_dir().join("workflows");
+        match macro_studio::WorkflowStore::open(dir) {
+            Ok(mut store) => {
+                self.studio_workflows = store.list();
+                self.studio_warnings = store.warnings().to_vec();
+                self.studio_store = Some(store);
+            }
+            Err(err) => {
+                self.studio_store = None;
+                self.studio_workflows.clear();
+                self.studio_warnings = vec![err.clone()];
+                self.error(format!("Could not open the workflow folder: {err}"));
             }
         }
-        self.custom_macros = macros;
-        if let Some(selected) = &self.selected_custom_macro {
-            if !self
-                .custom_macros
-                .iter()
-                .any(|m| m.metadata.id == *selected)
-            {
-                self.selected_custom_macro = None;
-            }
-        }
-    }
-
-    pub fn save_custom_macro(
-        &mut self,
-        model: &custom_macro_crate::CustomMacro,
-    ) -> Result<(), String> {
-        let dir = self.controller.data_dir().join("custom-macros");
-        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-        let path = dir.join(format!("{}.json", model.metadata.id));
-        let text = serde_json::to_string_pretty(model).map_err(|e| e.to_string())?;
-        std::fs::write(path, text).map_err(|e| e.to_string())?;
-        self.reload_custom_macros();
-        Ok(())
-    }
-
-    pub fn delete_custom_macro(&mut self, id: &str) -> Result<(), String> {
-        let path = self
-            .controller
-            .data_dir()
-            .join("custom-macros")
-            .join(format!("{}.json", id));
-        let _ = std::fs::remove_file(path);
-        if self.selected_custom_macro.as_deref() == Some(id) {
-            self.selected_custom_macro = None;
-        }
-        self.reload_custom_macros();
-        Ok(())
     }
 
     pub fn start_macro(&mut self, model: Macro) {
@@ -414,6 +358,8 @@ impl VilladionApp {
 
 impl eframe::App for VilladionApp {
     fn update(&mut self, ctx: &Context, _frame: &mut eframe::Frame) {
+        self.refresh();
+        ctx.request_repaint_after(Duration::from_millis(100));
         let settings = self.controller.settings();
         let wanted = ThemeChoice::from_settings(&settings.theme, settings.ui.dark_theme);
         if self.theme_applied != Some(wanted) {
@@ -446,7 +392,7 @@ impl eframe::App for VilladionApp {
                             Page::ImageRecognition => pages::image_recognition(self, ui),
                             Page::Statistics => pages::statistics_page(self, ui),
                             Page::Settings => pages::settings_page(self, ui),
-                            Page::CustomMacroStudio => studio_pages(self, ui),
+                            Page::CustomMacroStudio => pages_studio::studio_page(self, ui),
                         }
                     });
             });
@@ -584,9 +530,6 @@ fn nav_bar(app: &mut VilladionApp, ctx: &Context) {
                     .min_size(egui::vec2(156.0, 34.0))
                     .corner_radius(6);
                 if ui.add(button).clicked() {
-                    if matches!(page, Page::CustomMacroStudio) {
-                        app.studio_page = StudioPage::Library;
-                    }
                     app.page = page;
                     app.settings_message.clear();
                 }

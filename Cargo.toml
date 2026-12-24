@@ -14,6 +14,8 @@ members = [
     "crates/diagnostics",
     "crates/platform-windows",
     "crates/events",
+    "crates/macro-studio",
+    "crates/macro-compiler",
     "app/villadion-desktop",
     "crates/custom-macro",
     "tests",

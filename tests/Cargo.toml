@@ -22,6 +22,8 @@ villadion-hotkey-manager = { path = "../crates/hotkey-manager" }
 villadion-diagnostics = { path = "../crates/diagnostics" }
 villadion-monitoring = { path = "../crates/monitoring" }
 villadion-automation-controller = { path = "../crates/automation-controller" }
+villadion-macro-studio = { path = "../crates/macro-studio" }
+villadion-macro-compiler = { path = "../crates/macro-compiler" }
 serde_json.workspace = true
 image.workspace = true
 
@@ -48,3 +50,7 @@ path = "performance/performance_smoke.rs"
 [[test]]
 name = "release_consistency"
 path = "regression/release_consistency.rs"
+
+[[test]]
+name = "studio_workflow"
+path = "integration/studio_workflow.rs"

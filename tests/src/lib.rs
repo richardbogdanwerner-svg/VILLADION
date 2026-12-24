@@ -2,6 +2,8 @@
 
 // Re-export the controller so the package-level unused-dependency lint sees it.
 pub use automation_controller as automation;
+// Re-export the compiler for integration tests so the dependency is used.
+pub use macro_compiler as compiler;
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
