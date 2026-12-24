@@ -1140,3 +1140,217 @@ fn accounting_stays_consistent_across_sequential_runs() {
     assert_engine_accounting(&snapshot.last_result.unwrap());
     engine.shutdown();
 }
+
+#[test]
+fn overall_timeout_fires_while_paused() {
+    let backend = Arc::new(RecordingBackend::new());
+    let engine = MacroEngine::new(backend, Arc::new(ScriptedProvider::default()));
+    let model = Macro::create(
+        "Long wait",
+        "",
+        1,
+        vec![Action::Wait {
+            min_seconds: 5.0,
+            max_seconds: 5.0,
+        }],
+    )
+    .unwrap();
+    engine
+        .start_with_timeout(model, fast_config(), Some(Duration::from_millis(200)))
+        .unwrap();
+    assert!(wait_for_state(
+        &engine,
+        MacroState::Running,
+        Duration::from_secs(1)
+    ));
+    assert!(engine.pause());
+    assert!(wait_for_state(
+        &engine,
+        MacroState::Paused,
+        Duration::from_secs(1)
+    ));
+    assert!(engine.wait_until_idle(Duration::from_secs(2)));
+    let result = engine.snapshot().last_result.unwrap();
+    assert_eq!(result.status, RunStatus::TimedOut);
+    assert_eq!(engine.state(), MacroState::Cancelled);
+    engine.shutdown();
+}
+
+#[test]
+fn overall_timeout_resume_before_deadline_completes() {
+    let backend = Arc::new(RecordingBackend::new());
+    let engine = MacroEngine::new(backend, Arc::new(ScriptedProvider::default()));
+    let model = Macro::create(
+        "Short wait",
+        "",
+        1,
+        vec![Action::Wait {
+            min_seconds: 0.05,
+            max_seconds: 0.05,
+        }],
+    )
+    .unwrap();
+    engine
+        .start_with_timeout(model, fast_config(), Some(Duration::from_secs(1)))
+        .unwrap();
+    assert!(wait_for_state(
+        &engine,
+        MacroState::Running,
+        Duration::from_secs(1)
+    ));
+    assert!(engine.pause());
+    assert!(wait_for_state(
+        &engine,
+        MacroState::Paused,
+        Duration::from_secs(1)
+    ));
+    std::thread::sleep(Duration::from_millis(20));
+    assert!(engine.resume());
+    assert!(engine.wait_until_idle(Duration::from_secs(2)));
+    let result = engine.snapshot().last_result.unwrap();
+    assert_eq!(result.status, RunStatus::Completed);
+    engine.shutdown();
+}
+
+#[test]
+fn overall_timeout_after_manual_stop_preserves_stopped() {
+    let backend = Arc::new(RecordingBackend::new());
+    let engine = MacroEngine::new(backend, Arc::new(ScriptedProvider::default()));
+    let model = Macro::create(
+        "Long wait",
+        "",
+        1,
+        vec![Action::Wait {
+            min_seconds: 5.0,
+            max_seconds: 5.0,
+        }],
+    )
+    .unwrap();
+    engine
+        .start_with_timeout(model, fast_config(), Some(Duration::from_millis(50)))
+        .unwrap();
+    assert!(wait_for_state(
+        &engine,
+        MacroState::Running,
+        Duration::from_secs(1)
+    ));
+    std::thread::sleep(Duration::from_millis(10));
+    assert!(engine.stop("manual stop"));
+    // Wait long enough for the overall timeout to have expired too.
+    assert!(engine.wait_until_idle(Duration::from_secs(1)));
+    let result = engine.snapshot().last_result.unwrap();
+    assert_eq!(result.status, RunStatus::Stopped);
+    assert_eq!(result.failure_category.as_deref(), Some("user_stop"));
+    engine.shutdown();
+}
+
+#[test]
+fn overall_timeout_after_emergency_stop_preserves_emergency() {
+    let backend = Arc::new(RecordingBackend::new());
+    let engine = MacroEngine::new(backend, Arc::new(ScriptedProvider::default()));
+    let model = Macro::create(
+        "Loop",
+        "",
+        0,
+        vec![Action::Wait {
+            min_seconds: 0.1,
+            max_seconds: 0.1,
+        }],
+    )
+    .unwrap();
+    engine
+        .start_with_timeout(model, fast_config(), Some(Duration::from_millis(50)))
+        .unwrap();
+    assert!(wait_for_state(
+        &engine,
+        MacroState::Running,
+        Duration::from_secs(1)
+    ));
+    std::thread::sleep(Duration::from_millis(10));
+    assert!(engine.emergency_stop());
+    assert!(engine.wait_until_idle(Duration::from_secs(1)));
+    let result = engine.snapshot().last_result.unwrap();
+    assert_eq!(result.status, RunStatus::EmergencyStopped);
+    engine.shutdown();
+}
+
+#[test]
+fn paused_timeout_releases_held_key() {
+    let backend = Arc::new(RecordingBackend::new());
+    let engine = MacroEngine::new(backend.clone(), Arc::new(ScriptedProvider::default()));
+    let model = Macro::create(
+        "Hold key",
+        "",
+        1,
+        vec![Action::Key {
+            key: "1".into(),
+            mode: KeyMode::Hold,
+            duration_min: 5.0,
+            duration_max: 5.0,
+        }],
+    )
+    .unwrap();
+    engine
+        .start_with_timeout(model, fast_config(), Some(Duration::from_millis(100)))
+        .unwrap();
+    assert!(wait_for_state(
+        &engine,
+        MacroState::Running,
+        Duration::from_secs(1)
+    ));
+    assert!(engine.pause());
+    assert!(wait_for_state(
+        &engine,
+        MacroState::Paused,
+        Duration::from_secs(1)
+    ));
+    assert!(engine.wait_until_idle(Duration::from_secs(2)));
+    let result = engine.snapshot().last_result.unwrap();
+    assert_eq!(result.status, RunStatus::TimedOut);
+    let events = backend.events();
+    assert!(events
+        .iter()
+        .any(|e| { e.kind == input_manager::InputKind::KeyDown && e.key == "1" }));
+    assert!(events
+        .iter()
+        .any(|e| { e.kind == input_manager::InputKind::KeyUp && e.key == "1" }));
+    engine.shutdown();
+}
+
+#[test]
+fn repeated_pause_resume_with_overall_timeout() {
+    let backend = Arc::new(RecordingBackend::new());
+    let engine = MacroEngine::new(backend, Arc::new(ScriptedProvider::default()));
+    let model = Macro::create(
+        "Short wait",
+        "",
+        1,
+        vec![Action::Wait {
+            min_seconds: 0.2,
+            max_seconds: 0.2,
+        }],
+    )
+    .unwrap();
+    engine
+        .start_with_timeout(model, fast_config(), Some(Duration::from_secs(1)))
+        .unwrap();
+    for _ in 0..3 {
+        assert!(wait_for_state(
+            &engine,
+            MacroState::Running,
+            Duration::from_secs(1)
+        ));
+        assert!(engine.pause());
+        assert!(wait_for_state(
+            &engine,
+            MacroState::Paused,
+            Duration::from_secs(1)
+        ));
+        std::thread::sleep(Duration::from_millis(10));
+        assert!(engine.resume());
+    }
+    assert!(engine.wait_until_idle(Duration::from_secs(2)));
+    let result = engine.snapshot().last_result.unwrap();
+    assert_eq!(result.status, RunStatus::Completed);
+    engine.shutdown();
+}

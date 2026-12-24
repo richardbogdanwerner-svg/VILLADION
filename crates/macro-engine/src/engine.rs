@@ -765,6 +765,12 @@ fn sleep_until(shared: &Shared, mut deadline: Instant, precision: Duration) -> C
                         }
                     }
                     let pause_origin = pause_started.unwrap_or_else(Instant::now);
+                    if let Some(timeout) = inner.overall_timeout {
+                        if inner.timed_out || run_elapsed_seconds(&inner) >= timeout.as_secs_f64() {
+                            trigger_timeout(shared, &mut inner);
+                            return Check::Stop;
+                        }
+                    }
                     let wait_for = if let Some(timeout) = inner.overall_timeout {
                         let remaining =
                             (timeout.as_secs_f64() - run_elapsed_seconds(&inner)).max(0.0);
@@ -1814,7 +1820,15 @@ fn run_elapsed_seconds(inner: &Inner) -> f64 {
 fn timeout_reached(shared: &Shared) -> bool {
     let mut inner = shared.lock();
     if let Some(timeout) = inner.overall_timeout {
-        if inner.timed_out || run_elapsed_seconds(&inner) >= timeout.as_secs_f64() {
+        if inner.timed_out {
+            return true;
+        }
+        if run_elapsed_seconds(&inner) >= timeout.as_secs_f64() {
+            // A manual or emergency stop may already own termination. In that
+            // case timeout must not claim or relabel the run.
+            if inner.stop_requested {
+                return false;
+            }
             trigger_timeout(shared, &mut inner);
             return true;
         }
