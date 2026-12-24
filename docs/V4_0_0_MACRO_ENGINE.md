@@ -125,6 +125,18 @@ The legacy `villadion-custom-macro` crate is isolated from this engine. It is
 not imported by the desktop app, and its runner is documented in
 `docs/V4_0_0_PHASE2_2_LEGACY_ENGINE_ISOLATION.md`.
 
+## Timeout and pause behavior
+
+- The overall timeout is measured as wall-clock time from run start. Time spent
+  paused still counts against the deadline.
+- Pause waits wake at least every 20 milliseconds so an overall timeout can fire
+  while paused.
+- A timeout that fires while paused ends the run as `TimedOut` and releases held
+  inputs.
+- Manual stop, emergency stop, and timeout use one termination path. A later
+  timeout cannot overwrite a manual or emergency stop.
+- Node-level detection timeouts are separate from the overall execution timeout.
+
 ## Tests added in Phase 2
 
 `tests/integration/macro_engine.rs` adds: user stop ends `STOPPED` and counts a
