@@ -158,11 +158,29 @@ fn project_toolbar(app: &mut VilladionApp, ui: &mut egui::Ui, colors: Palette) {
             if ui.button("Compile").clicked() {
                 let _ = compile_current(app);
             }
+            ui.horizontal(|ui| {
+                ui.checkbox(&mut app.studio_overall_timeout_enabled, "Overall timeout");
+                if app.studio_overall_timeout_enabled {
+                    ui.add(
+                        egui::DragValue::new(&mut app.studio_overall_timeout_seconds)
+                            .speed(1.0)
+                            .range(0.1..=3600.0)
+                            .suffix(" s"),
+                    );
+                }
+            });
             let run = egui::Button::new(RichText::new("Run preview").strong().color(colors.text))
                 .fill(colors.accent_soft);
             if ui.add(run).clicked() {
                 if let Some(plan) = compile_current(app) {
-                    match app.controller.core().start_plan(plan) {
+                    let timeout = if app.studio_overall_timeout_enabled {
+                        Some(std::time::Duration::from_secs_f64(
+                            app.studio_overall_timeout_seconds,
+                        ))
+                    } else {
+                        None
+                    };
+                    match app.controller.core().start_plan_with_timeout(plan, timeout) {
                         Ok(()) => app.studio_status = "Preview started".into(),
                         Err(err) => app.studio_status = format!("Could not start preview: {err}"),
                     }

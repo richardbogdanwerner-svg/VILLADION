@@ -190,6 +190,8 @@ pub struct VilladionApp {
     pub studio_group_name: String,
     pub studio_compiled_len: Option<usize>,
     pub studio_confirm_delete: bool,
+    pub studio_overall_timeout_enabled: bool,
+    pub studio_overall_timeout_seconds: f64,
     pub studio_drag: Option<pages_studio::StudioDrag>,
     pub studio_link: Option<(String, macro_studio::Port)>,
 }
@@ -260,6 +262,8 @@ impl VilladionApp {
             studio_group_name: "Group".into(),
             studio_compiled_len: None,
             studio_confirm_delete: false,
+            studio_overall_timeout_enabled: false,
+            studio_overall_timeout_seconds: 30.0,
             studio_drag: None,
             studio_link: None,
         };
