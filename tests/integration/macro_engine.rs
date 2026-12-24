@@ -955,3 +955,188 @@ fn macro_without_timeout_behaves_as_before() {
         RunStatus::Completed
     );
 }
+
+fn assert_engine_accounting(result: &macro_engine::RunResult) {
+    assert_eq!(
+        result.attempted_actions,
+        result.completed_actions + result.failed_actions + result.cancelled_actions,
+        "attempted actions must equal completed + failed + cancelled"
+    );
+    assert_eq!(result.actions_executed, result.completed_actions);
+    assert!(
+        result.skipped_actions <= result.completed_actions,
+        "skipped actions cannot exceed completed actions"
+    );
+    assert!(
+        result.recovery_successes <= result.recovery_attempts,
+        "recovery successes cannot exceed recovery attempts"
+    );
+}
+
+#[test]
+fn accounting_stays_consistent_for_failed_runs() {
+    let engine = MacroEngine::new(
+        Arc::new(FailingBackend),
+        Arc::new(ScriptedProvider::default()),
+    );
+    engine
+        .start(quick_macro("Fails", 1), fast_config())
+        .unwrap();
+    assert!(engine.wait_until_idle(Duration::from_secs(3)));
+    let result = engine.snapshot().last_result.unwrap();
+    assert_eq!(result.status, RunStatus::Failed);
+    assert_eq!(result.attempted_actions, 1);
+    assert_eq!(result.completed_actions, 0);
+    assert_eq!(result.failed_actions, 1);
+    assert_eq!(result.cancelled_actions, 0);
+    assert_engine_accounting(&result);
+    engine.shutdown();
+}
+
+#[test]
+fn accounting_stays_consistent_for_emergency_runs() {
+    let backend = Arc::new(RecordingBackend::new());
+    let engine = MacroEngine::new(backend, Arc::new(ScriptedProvider::default()));
+    let model = Macro::create(
+        "Loop",
+        "",
+        0,
+        vec![Action::Wait {
+            min_seconds: 0.1,
+            max_seconds: 0.1,
+        }],
+    )
+    .unwrap();
+    engine.start(model, fast_config()).unwrap();
+    assert!(wait_for_state(
+        &engine,
+        MacroState::Running,
+        Duration::from_secs(1)
+    ));
+    std::thread::sleep(Duration::from_millis(20));
+    assert!(engine.emergency_stop());
+    assert!(engine.wait_until_idle(Duration::from_secs(3)));
+    let result = engine.snapshot().last_result.unwrap();
+    assert_eq!(result.status, RunStatus::EmergencyStopped);
+    assert_eq!(result.attempted_actions, 1);
+    assert_eq!(result.completed_actions, 0);
+    assert_eq!(result.cancelled_actions, 1);
+    assert_engine_accounting(&result);
+    engine.shutdown();
+}
+
+#[test]
+fn accounting_stays_consistent_for_timed_out_runs() {
+    let backend = Arc::new(RecordingBackend::new());
+    let engine = MacroEngine::new(backend, Arc::new(ScriptedProvider::default()));
+    let model = Macro::create(
+        "Long wait",
+        "",
+        1,
+        vec![Action::Wait {
+            min_seconds: 5.0,
+            max_seconds: 5.0,
+        }],
+    )
+    .unwrap();
+    engine
+        .start_with_timeout(model, fast_config(), Some(Duration::from_millis(50)))
+        .unwrap();
+    assert!(engine.wait_until_idle(Duration::from_secs(3)));
+    let result = engine.snapshot().last_result.unwrap();
+    assert_eq!(result.status, RunStatus::TimedOut);
+    assert_eq!(result.attempted_actions, 1);
+    assert_eq!(result.completed_actions, 0);
+    assert_eq!(result.cancelled_actions, 1);
+    assert_engine_accounting(&result);
+    engine.shutdown();
+}
+
+#[test]
+fn accounting_stays_consistent_for_skipped_runs() {
+    let engine = MacroEngine::new(
+        Arc::new(RecordingBackend::new()),
+        Arc::new(ScriptedProvider::default()),
+    );
+    let model = Macro::create(
+        "Skip on missing",
+        "",
+        1,
+        vec![
+            Action::ImageCondition {
+                template: "bite.png".into(),
+                threshold: 0.8,
+                timeout_seconds: 0.02,
+                on_found: OnFound::Continue,
+                on_not_found: OnNotFound::SkipNext,
+            },
+            Action::Wait {
+                min_seconds: 5.0,
+                max_seconds: 5.0,
+            },
+        ],
+    )
+    .unwrap();
+    engine.start(model, fast_config()).unwrap();
+    assert!(engine.wait_until_idle(Duration::from_secs(3)));
+    let result = engine.snapshot().last_result.unwrap();
+    assert_eq!(result.attempted_actions, 1);
+    assert_eq!(result.completed_actions, 1);
+    assert_eq!(result.skipped_actions, 1);
+    assert_engine_accounting(&result);
+    engine.shutdown();
+}
+
+#[test]
+fn accounting_stays_consistent_for_recovery_runs() {
+    let backend = Arc::new(FlakyBackend::new(1));
+    let engine = MacroEngine::new(backend, Arc::new(ScriptedProvider::default()));
+    engine.start_plan(recovery_plan(2), fast_config()).unwrap();
+    assert!(engine.wait_until_idle(Duration::from_secs(3)));
+    let result = engine.snapshot().last_result.unwrap();
+    assert_eq!(result.status, RunStatus::Completed);
+    assert_eq!(result.recovery_attempts, 1);
+    assert_eq!(result.recovery_successes, 1);
+    assert_eq!(result.attempted_actions, 2);
+    assert_eq!(result.completed_actions, 2);
+    assert_eq!(result.failed_actions, 0);
+    assert_engine_accounting(&result);
+    engine.shutdown();
+
+    let engine = MacroEngine::new(
+        Arc::new(FailingBackend),
+        Arc::new(ScriptedProvider::default()),
+    );
+    engine.start_plan(recovery_plan(2), fast_config()).unwrap();
+    assert!(engine.wait_until_idle(Duration::from_secs(3)));
+    let result = engine.snapshot().last_result.unwrap();
+    assert_eq!(result.status, RunStatus::Failed);
+    assert_eq!(result.recovery_attempts, 2);
+    assert_eq!(result.recovery_successes, 0);
+    assert_eq!(result.attempted_actions, 1);
+    assert_eq!(result.completed_actions, 0);
+    assert_eq!(result.failed_actions, 1);
+    assert_engine_accounting(&result);
+    engine.shutdown();
+}
+
+#[test]
+fn accounting_stays_consistent_across_sequential_runs() {
+    let backend = Arc::new(RecordingBackend::new());
+    let engine = MacroEngine::new(backend, Arc::new(ScriptedProvider::default()));
+    engine
+        .start(quick_macro("First", 1), fast_config())
+        .unwrap();
+    assert!(engine.wait_until_idle(Duration::from_secs(3)));
+    assert_engine_accounting(&engine.snapshot().last_result.unwrap());
+
+    engine
+        .start(quick_macro("Second", 1), fast_config())
+        .unwrap();
+    assert!(engine.wait_until_idle(Duration::from_secs(3)));
+    let snapshot = engine.snapshot();
+    assert_eq!(snapshot.total_runs, 2);
+    assert_eq!(snapshot.total_actions, 4);
+    assert_engine_accounting(&snapshot.last_result.unwrap());
+    engine.shutdown();
+}

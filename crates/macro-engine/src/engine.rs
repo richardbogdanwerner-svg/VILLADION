@@ -1636,7 +1636,7 @@ fn run_job(
                             }
                         }
                         other => {
-                            if retries > 0 && !matches!(other, Flow::Failed { .. }) {
+                            if retries > 0 && matches!(other, Flow::Next | Flow::Jump { .. }) {
                                 ctx.recovery_successes += 1;
                                 let event = RecoveryEvent {
                                     node_id: source.as_ref().and_then(|s| s.node_id.clone()),
@@ -1861,6 +1861,20 @@ fn finish_run(
         info!(released, "held inputs released at end of run");
     }
     provider.reset();
+
+    debug_assert_eq!(
+        stats.attempted_actions,
+        stats.completed_actions + stats.failed_actions + stats.cancelled_actions,
+        "attempted actions must equal completed + failed + cancelled"
+    );
+    debug_assert!(
+        stats.skipped_actions <= stats.completed_actions,
+        "skipped actions cannot exceed completed actions"
+    );
+    debug_assert!(
+        stats.recovery_successes <= stats.recovery_attempts,
+        "recovery successes cannot exceed recovery attempts"
+    );
 
     let status = end.status();
     let target_state = end.target_state();
