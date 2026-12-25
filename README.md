@@ -1,6 +1,6 @@
 # VILLADION REBORN
 
-<img src="assets/villadion_icon_256.png" alt="VILLADION icon" width="72" align="right">
+<img src="https://raw.githubusercontent.com/richardbogdanwerner-svg/VILLADION/feature/villadion-rust-rewrite/assets/villadion_icon_256.png" alt="VILLADION icon" width="72" align="right">
 
 **Publisher:** VILLADION  
 **Version:** 4.0.0  
